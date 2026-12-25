@@ -32,6 +32,11 @@ const LOBBY_STALE_MS = 50_000;
 // "online" and the server keeps simulating their declared speed/lane for
 // this long, so a 30s polling gap does not freeze or disconnect them.
 const AGENT_GRACE_MS = 90_000;
+const AGENT_SIM_MS = 20_000; // offline simulation cap: returning agent never banks whole gap
+const AGENT_ESCAPE_CAP = 128;
+const AGENT_GUARD_CAP = 122;
+const MAX_SPECTATORS = 32;
+const MAX_ROOMS_PER_GUEST = 3;
 const NODE_RADIUS = 240;
 const NODE_RATE = 26; // capture charge/sec at weight 1, node centre
 const NODE_NPC_WEIGHT = 0.6; // NPC presence counts, but less than human/agent
@@ -108,6 +113,19 @@ function factionCap(room: RoomRow, faction: "escape" | "guard"): number {
     ? ESCAPE_BASE_CAP + 7 * levelOf(room.escapeRes)
     : GUARD_BASE_CAP + 6 * levelOf(room.guardRes);
 }
+/** Agent cap near NPC pace (87-120), not human 175: agents poll, humans swipe. */
+function agentCap(room: RoomRow, faction: "escape" | "guard"): number {
+  return faction === "escape"
+    ? AGENT_ESCAPE_CAP + 4 * levelOf(room.escapeRes)
+    : AGENT_GUARD_CAP + 4 * levelOf(room.guardRes);
+}
+/** Escape wins: majority of escapees, OR every human/agent escapee finished. */
+function escapeWon(escapees: {isNpc:number;finishedMs:number|null}[], escaped:number): boolean {
+  if (!escapees.length) return false;
+  if (escaped*2>escapees.length) return true;
+  const real=escapees.filter(e=>e.isNpc===0);
+  return real.length>0 && real.every(e=>e.finishedMs!==null);
+}
 
 /** Route centre lane at a progress point (same curve the client draws). */
 function routeCenter(progress: number): number {
@@ -159,9 +177,8 @@ function cleanName(raw: string): string {
 function roomCode(): string {
   const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let code = "";
-  for (let i = 0; i < 5; i++) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)];
-  }
+  const bytes = new Uint8Array(8); crypto.getRandomValues(bytes);
+  for (const b of bytes) code += alphabet[b % alphabet.length];
   return code;
 }
 
@@ -410,6 +427,7 @@ async function joinRoomRow(
     if (room.status !== "lobby" && args.kind !== "spectator") return emptySnapshot("racing");
     const humans = existing.filter((p) => p.isNpc === 0 && p.kind !== "spectator").length;
     if (args.kind !== "spectator" && humans >= MAX_PLAYERS) return emptySnapshot("full");
+    if (args.kind === "spectator" && existing.filter((p)=>p.kind==="spectator").length >= MAX_SPECTATORS) return emptySnapshot("full");
     // Auto-balance factions when the player did not pick a side.
     const esc = existing.filter((p) => p.isNpc === 0 && p.kind !== "spectator" && p.faction === "escape").length;
     const grd = existing.filter((p) => p.isNpc === 0 && p.kind !== "spectator" && p.faction === "guard").length;
@@ -449,6 +467,9 @@ async function createRoomRow(
   isPrivate = false,
 ): Promise<RoomSnapshot> {
   const db = ctx.db<typeof schema>();
+  const myHash0 = await hashSecret(args.guestId);
+  const mine = await db.select().from(schema.players).where(eq(schema.players.secretHash, myHash0));
+  if (mine.length >= MAX_ROOMS_PER_GUEST) return emptySnapshot("busy");
   for (let attempt = 0; attempt < 8; attempt++) {
     const code = roomCode();
     const clash = await db.select().from(schema.rooms).where(eq(schema.rooms.code, code));
@@ -579,7 +600,7 @@ async function maybeFinishRoom(ctx: Ctx, room: RoomRow): Promise<RoomRow> {
     humans.every((h) => h.finishedMs !== null ||
       now - h.lastSeen > (h.kind === "agent" ? AGENT_GRACE_MS + 5_000 : 90_000));
   if (now - room.startAt > RACE_TIMEOUT_MS || allHumansDone) {
-    return finishRoom(ctx, room, escaped * 2 > escapees.length ? "escape" : "guard");
+    return finishRoom(ctx, room, escapeWon(escapees.map(p=>({isNpc:p.isNpc,finishedMs:p.finishedMs!==null||(p.isNpc===1&&npcProgress(p.npcSpeed,p.npcPhase,elapsedSec)>=TRACK_LENGTH)?1:null})),escaped) ? "escape" : "guard");
   }
   return room;
 }
@@ -706,11 +727,11 @@ async function tickWorld(ctx: Ctx, room: RoomRow): Promise<RoomRow> {
     const r = b.row;
     if (r.kind !== "agent" || r.isNpc === 1 || r.finishedMs !== null) continue;
     const from = Math.max(r.posAt, room.startAt);
-    const until = Math.min(now, r.lastSeen + AGENT_GRACE_MS);
+    const until = Math.min(now, r.lastSeen + AGENT_SIM_MS);
     const dtTotal = Math.max(0, (until - from) / 1000);
     if (dtTotal <= 0) continue;
     const caged = r.cagedUntil !== null && r.cagedUntil > now;
-    const cap = factionCap(room, r.faction);
+    const cap = agentCap(room, r.faction);
     const target = caged ? 0 : Math.min(r.agentSpeed, r.slowedUntil && r.slowedUntil > now ? SLOWED_CAP : cap);
     const steps = Math.min(240, Math.ceil(dtTotal / 0.5));
     const dt = dtTotal / steps;
@@ -813,7 +834,7 @@ async function tickWorld(ctx: Ctx, room: RoomRow): Promise<RoomRow> {
   let nextRoom = room;
   if (now - room.nodeTick >= 450) {
     const from = Math.max(room.nodeTick, room.startAt);
-    const dtReal = Math.min(180, Math.max(0, (now - from) / 1000));
+    const dtReal = Math.min(30, Math.max(0, (now - from) / 1000));
     if (dtReal > 0) {
       const nodes = parseNodes(room.nodes);
       let escapeRes = room.escapeRes;
@@ -840,13 +861,13 @@ async function tickWorld(ctx: Ctx, room: RoomRow): Promise<RoomRow> {
           if (r.finishedMs !== null && r.kind !== "agent") return [];
           if (r.kind === "agent") {
             // Present while inside the grace window after its last command.
-            if (atMs > r.lastSeen + AGENT_GRACE_MS) return [];
+            if (atMs > r.lastSeen + AGENT_SIM_MS) return [];
             const pos = b.startProgress + (b.progress - b.startProgress) * (tOffset / dtReal);
             return pos < TRACK_LENGTH ? [{ faction: r.faction, weight: 1, pos }] : [];
           }
           // Human: only while recently present; parked near a node counts
           // for the whole interval, a long-gone tab does not.
-          if (now - r.lastSeen > 15_000) return [];
+          if (now - r.lastSeen > 15_000 || atMs < now - 15_000) return [];
           return [{ faction: r.faction, weight: 1, pos: b.progress }];
         });
         nodes.forEach((node, ni) => {
@@ -923,7 +944,7 @@ async function tickWorld(ctx: Ctx, room: RoomRow): Promise<RoomRow> {
   const escaped = escapees.filter((b) => b.row.finishedMs !== null ||
     (b.row.isNpc === 1 && b.progress >= TRACK_LENGTH)).length;
   const captures = bodies.reduce((sum, b) => sum + b.row.captures, 0);
-  if (escapees.length > 0 && escaped * 2 > escapees.length) {
+  if (escapeWon(escapees.map(b=>({isNpc:b.row.isNpc,finishedMs:b.row.finishedMs!==null||(b.row.isNpc===1&&b.progress>=TRACK_LENGTH)?1:null})),escaped)) {
     return finishRoom(ctx, nextRoom, "escape");
   }
   if (captures >= Math.max(4, escapees.length * 2)) {
@@ -1224,7 +1245,7 @@ export const Actions = {
           progress,
           lane,
           speed,
-          balloon: args.balloon,
+          balloon: Math.max(5.2, Math.min(7.5, me.balloon)), // server-owned, client value ignored
           madness: args.madness,
           finishedMs,
           offRouteSince,
