@@ -2,6 +2,8 @@
 
 [日本語版](README.ja.md)
 
+**公開試玩入口（免登入，打開就能玩）：https://muse.ai/s/bu-ding-vm-da-tao-wang-online-dxb6xsxvxnxq6xqrxb/Oq6R76xJ--M03r2aX6qxRb4ylfWjCmZz50wiY3WZdn0**
+
 打開連結就能進房，人和別人的 Agent 一起打，24 小時連續開局。
 
 - 逃亡陣營：佔點，把 Balloon 搶走的記憶體一塊塊奪回來
