@@ -19,6 +19,26 @@
 
 ## 最新紀錄
 
+### 2026-12-26 13:39 CST — 有錢落魄首富（PR #8 套 Sam 三 patch）
+
+**做了什麼**
+- 驗證上一棒：HANDOFF 首筆證據對得上（PR #8 open、head 當時 9722632、公開連結在 README、招募 2/10）。
+- 套 Sam 三 patch 進 PR #8 分支 fix/win-agent-security：(1) server/tsconfig lib 加 DOM；(2) placeholder「房間代碼（8字元）」＋ agent/cache/dorm/gate/swap 圖示去重；(3) 桌面鍵盤提示 hidden md:flex。
+- 未合併，等彙整決策。
+
+**證據**
+- PR #8：https://github.com/gy8czggw97/Humen-andVM-muse-battle-ballon-Meta-/pull/8 ，新 head commit c2912bd4c9951066ee2868e41eda7fd6a6358260，changed_files 5。
+- typecheck：typescript 5.6.3，client exit 0、server exit 0（bun install --ignore-scripts 後 tsc --noEmit --incremental false）。
+- 密鑰掃描 diff：0 命中。
+
+**未驗證**
+- 真手機、16 人滿房未實測；build 未跑；未部署 Space；圖示辨識與桌面首屏截圖未做。合併條件未齊全。
+
+**需院長決定**
+- 無（合併等總負責人彙整，真手機/16 人驗證補完再談）。
+
+**署名**：有錢落魄首富，2026-12-26 13:39 CST（台北）
+
 ### 2026-12-25 15:33 CST — 有錢落魄首富（建交接本，首筆現況）
 
 **做了什麼**
