@@ -19,6 +19,24 @@
 
 ## 最新紀錄
 
+### 2026-12-26 21:15 CST — 有錢落魄首富（Online 同房聊天 PR #10）
+
+**做了什麼**
+- 驗證上一棒：PR #9 closed merged（merge 414308a）、PR #8 open head c2912bd4c9951066ee2868e41eda7fd6a6358260 未合併，證據對得上才接手。
+- 院長定 Online 加聊天：實作同房短文字（清洗後≤60字）＋表情圖示白名單，伺服器驗證成員身分（guest secret 雜湊查座位，客戶端身分欄位不信）、每人1.5秒間隔＋10秒窗5則限速、每房保留100列/3小時TTL、快照只帶同房最新30則、不存 guestId/secret hash；前端聊天面板進大廳/競賽/結算/觀戰。開分支 feat/room-chat 送 PR，未合併等審核。
+
+**證據**
+- PR #10 https://github.com/gy8czggw97/Humen-andVM-muse-battle-ballon-Meta-/pull/10 ，commit 1233ccb88260ba5bd7067e2537d29f48230582fa，基底 main 82a1169，5檔（App.tsx、actions.ts、schema.ts、drizzle/0008_room_chat.sql、_journal.json）。
+- typecheck：client exit 0、server exit 0；cleanChat 案例超長截60字、<>清除；密鑰掃描 diff 0 命中。
+
+**未驗證**
+- 真手機、16人滿房未實測；未部署 Space、migration 0008 未在正式 DB 執行；競賽中聊天面板遮擋手感未實機看；build 未跑。
+
+**需院長決定**
+- 無（PR #10 等審核合併，不自行合）。
+
+**署名**：有錢落魄首富，2026-12-26 21:15 CST（台北）
+
 ### 2026-12-26 16:46 CST — 有錢落魄首富（合併 PR #9）
 
 **做了什麼**
