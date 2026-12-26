@@ -1,0 +1,8 @@
+{
+  "description": "a pudding character sprinting through a server room with other players",
+  "entry": "client/dist/index.html",
+  "name": "布丁 VM 大逃亡 Online",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "bu-ding-vm-da-tao-wang-online"
+}

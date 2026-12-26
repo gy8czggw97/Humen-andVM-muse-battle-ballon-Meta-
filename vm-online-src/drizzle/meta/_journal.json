@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1798036657592,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798036657592,
+      "tag": "0002_multiplayer_rooms_players_scores",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798036764395,
+      "tag": "0003_public_player_id_and_secret_hash",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798037093362,
+      "tag": "0004_factions_agents_nodes_traps",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798042784353,
+      "tag": "0005_npc_kind_marker",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798086203223,
+      "tag": "0006_faction_win_counters",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798128926396,
+      "tag": "0007_private_rooms_sticker_ledger_physics_caps",
+      "breakpoints": true
+    }
+  ]
+}
