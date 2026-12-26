@@ -1298,6 +1298,13 @@ export function App() {
         </span>
       </div>
 
+      {/* desktop keyboard hint — hidden on touch-sized screens */}
+      <div className="relative z-10 mx-auto mt-1 hidden items-center justify-center gap-3 text-xs font-bold text-[var(--dim)] md:flex" aria-label="keyboard: W or up arrow or space to accelerate, A D or left right arrows to steer, S or down arrow to brake">
+        <span className="flex items-center gap-1"><Glyph name="arrowUp" className="h-4 w-4" />W / Space 加速</span>
+        <span className="flex items-center gap-1"><Glyph name="arrowLeft" className="h-4 w-4" /><Glyph name="arrowRight" className="h-4 w-4" />A D 轉向</span>
+        <span>S 煞車</span>
+      </div>
+
       {/* profile: color / icon / short name — saved on this device */}
       <div className="monitor-panel rounded-3xl p-3">
         <div className="flex items-center gap-3">
@@ -1418,7 +1425,7 @@ export function App() {
             autoCorrect="off"
             onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
             className="min-w-0 flex-1 bg-transparent px-2 text-center text-xl font-black tracking-[0.16em] text-white uppercase outline-none"
-            placeholder="房間代碼"
+            placeholder="房間代碼（8字元）"
           />
           <button
             type="button"
