@@ -104,3 +104,21 @@ export const scores = sqliteTable("scores", {
   lastFaction: text("last_faction", { enum: ["escape", "guard"] }).notNull().default("escape"),
   stickers: integer("stickers").notNull().default(0),
 });
+
+/** Room chat: short text + optional emote, same-room only. Stores only the
+ *  public seat identity (publicId/name/icon/color/faction/kind) shown in
+ *  snapshots — never guestId, secret hash, or personal info. Rows are
+ *  pruned by age in housekeep and capped per room on insert. */
+export const chatMessages = sqliteTable("chat_messages", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  roomId: integer("room_id").notNull(),
+  senderPublicId: text("sender_public_id").notNull(),
+  senderName: text("sender_name").notNull(),
+  senderIcon: text("sender_icon").notNull(),
+  senderColor: text("sender_color").notNull(),
+  faction: text("faction", { enum: ["escape", "guard"] }).notNull(),
+  kind: text("kind", { enum: ["human", "agent", "spectator"] }).notNull(),
+  body: text("body").notNull(),
+  emote: text("emote"),
+  createdAt: integer("created_at").notNull(),
+});

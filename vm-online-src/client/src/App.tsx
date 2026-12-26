@@ -149,6 +149,9 @@ export function App() {
   // Podium stickers: one gift per player per match (server-enforced);
   // remember who already got one this match to disable repeat taps.
   const [gifted, setGifted] = useState<{ match: number; ids: string[] } | null>(null);
+  const [chatInput, setChatInput] = useState("");
+  const [chatOpen, setChatOpen] = useState(true);
+  const [chatError, setChatError] = useState("");
 
   const snapRef = useRef<Snapshot | null>(null);
   const engineRef = useRef<Engine>(freshEngine());
@@ -493,6 +496,62 @@ export function App() {
     beep(880, 0.08, "triangle", 0.1);
     if (roomId) void api.sendEmote({ roomId, guestId, emote }).catch(() => {});
   };
+
+  const sendChat = async (emote?: (typeof EMOTES)[number]) => {
+    if (!roomId) return;
+    const body = chatInput.trim().slice(0, 60);
+    if (!body && !emote) return;
+    try {
+      const res = await api.sendChat({ roomId, guestId, body, emote });
+      if (res.ok) { setChatInput(""); setChatError(""); }
+      else setChatError(res.error === "toofast" ? "⏳" : "!");
+    } catch { setChatError("!"); }
+  };
+
+  // Same-room chat panel: last messages from the snapshot (server-capped),
+  // short input + emote buttons. 字少圖示多 — no long text walls.
+  const chatPanel = snap && roomId ? (
+    <section aria-label="room chat" className="mx-auto w-full max-w-md px-2 py-2"
+      onPointerDown={(ev) => ev.stopPropagation()}>
+      <button type="button" aria-label="toggle chat"
+        className="mb-1 flex items-center gap-1 text-sm font-black text-cyan-100"
+        onClick={() => setChatOpen((v) => !v)}>
+        💬 {snap.chat.length} {chatOpen ? "▾" : "▸"}
+      </button>
+      {chatOpen && (
+        <>
+          <ul className="max-h-36 space-y-1 overflow-y-auto rounded-2xl bg-black/45 p-2 text-sm">
+            {snap.chat.slice(-12).map((m) => (
+              <li key={m.id} className={m.isMe ? "text-right" : ""}>
+                <span style={{ color: m.color }} className="font-black">{m.icon} {m.name}</span>{" "}
+                {m.emote && <Glyph name={emoteGlyph(m.emote)} className="inline h-5 w-5 text-[#fcd34d]" />}{" "}
+                <span className="break-words text-white">{m.body}</span>
+              </li>
+            ))}
+            {snap.chat.length === 0 && <li className="text-center text-[var(--dim)]">💬</li>}
+          </ul>
+          <div className="mt-1 flex items-center gap-1">
+            <input value={chatInput} maxLength={60} aria-label="chat message"
+              placeholder="💬 ≤60"
+              className="min-w-0 flex-1 rounded-full bg-black/55 px-3 py-2 text-sm text-white outline-none"
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") void sendChat(); e.stopPropagation(); }} />
+            {EMOTES.slice(0, 4).map((e) => (
+              <button key={e} type="button" aria-label={`chat emote ${e}`}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/50 text-[#fcd34d] active:scale-90"
+                onClick={() => void sendChat(e)}>
+                <Glyph name={emoteGlyph(e)} className="h-6 w-6" />
+              </button>
+            ))}
+            <button type="button" aria-label="send chat"
+              className="shrink-0 rounded-full bg-cyan-500 px-3 py-2 text-sm font-black text-black active:scale-95"
+              onClick={() => void sendChat()}>➤</button>
+            {chatError && <span aria-label="chat error">{chatError}</span>}
+          </div>
+        </>
+      )}
+    </section>
+  ) : null;
 
   const openBoard = async () => {
     setShowBoard((v) => !v);
@@ -891,6 +950,7 @@ export function App() {
         >
           <Glyph name="door" className="h-7 w-7" />
         </button>
+        <div className="absolute bottom-0 left-0 z-10 w-64 max-w-[70vw]">{chatPanel}</div>
       </div>
     );
   }
@@ -958,6 +1018,7 @@ export function App() {
         >
           <Glyph name="door" className="h-9 w-9" />
         </button>
+        {chatPanel}
       </main>
     );
   }
@@ -1119,6 +1180,7 @@ export function App() {
             </div>
           )}
         </div>
+        {chatPanel}
       </main>
     );
   }
@@ -1248,6 +1310,7 @@ export function App() {
             </div>
           )}
         </div>
+        {chatPanel}
       </main>
     );
   }
