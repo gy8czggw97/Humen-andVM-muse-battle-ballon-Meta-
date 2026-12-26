@@ -898,7 +898,7 @@ export function App() {
   // ---------- SPECTATOR ----------
   if (snap && me?.kind === "spectator" && status !== "finished") {
     return (
-      <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-safe pb-safe">
+      <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md md:max-w-2xl flex-col px-4 pt-safe pb-safe">
         <h1 className="flex items-center justify-center gap-3 pt-6 text-4xl font-black text-[var(--text)]" aria-label="spectating">
           <Glyph name="eye" className="h-11 w-11 text-[#67e8f9]" />
           <span className="tracking-[0.14em] tabular-nums">{snap.code}</span>
@@ -973,7 +973,7 @@ export function App() {
     const podiumOrder = [top3[1], top3[0], top3[2]].filter(Boolean) as Player[];
     const heights = ["h-16", "h-24", "h-12"];
     return (
-      <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-safe pb-safe">
+      <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md md:max-w-2xl flex-col px-4 pt-safe pb-safe">
         <h1 className="flex items-center justify-center gap-2 pt-6" aria-label="podium">
           {snap.winner === "guard"
             ? <BalloonMascot className="anim-float h-20 w-20" />
@@ -1130,7 +1130,7 @@ export function App() {
     const grdCount = humans.filter((p) => p.faction === "guard").length;
     const spectators = snap.players.filter((p) => p.kind === "spectator").length;
     return (
-      <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-safe pb-safe">
+      <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md md:max-w-2xl flex-col px-4 pt-safe pb-safe">
         <div className="hero-racks mt-4 rounded-[28px] px-4 py-4 text-center">
           <div className="relative z-10 flex items-center justify-center gap-2 text-sm font-black tracking-[0.3em] text-[var(--dim)]">
             <Glyph name="key" className="h-6 w-6 text-[#67e8f9]" />
@@ -1255,7 +1255,7 @@ export function App() {
   // ---------- HOME ----------
   const boardRows = boardTab === "human" ? board?.human ?? [] : board?.agent ?? [];
   return (
-    <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-safe pb-safe">
+    <main className="datacenter-bg mx-auto flex min-h-dvh w-full max-w-md md:max-w-2xl flex-col px-4 pt-safe pb-safe">
       <div className="hero-racks mt-3 rounded-[28px] px-4 pt-3 pb-3 text-center">
         <div className="anim-fog pointer-events-none absolute right-0 bottom-0 left-0 z-0 h-16 bg-[radial-gradient(ellipse_60%_100%_at_50%_100%,rgba(186,230,253,.28),transparent_72%)]" aria-hidden />
         <div className="relative z-10">
@@ -1281,7 +1281,8 @@ export function App() {
         </div>
       </div>
 
-      {/* animated swipe tutorial, no words needed */}
+      <p className="relative z-10 mx-auto mt-2 max-w-sm text-center text-sm font-bold text-[var(--dim)]">🍮 逃亡：佔點奪回記憶體衝到終點 · 🎈 守衛：抓人守大門<br/>上滑加速 · 左右拖轉向 · 免登入直接玩</p>
+      {/* animated swipe tutorial */}
       <div className="relative z-10 mx-auto mt-1 flex h-[72px] w-44 items-center justify-center" aria-label="swipe up repeatedly to sprint, drag sideways to steer">
         <span className="absolute flex gap-1 text-[#5eead4] opacity-45" aria-hidden>
           <Glyph name="arrowUp" className="h-9 w-9" />
@@ -1295,6 +1296,13 @@ export function App() {
           <Glyph name="arrowLeft" className="h-6 w-6" />
           <Glyph name="arrowRight" className="h-6 w-6" />
         </span>
+      </div>
+
+      {/* desktop keyboard hint — hidden on touch-sized screens */}
+      <div className="relative z-10 mx-auto mt-1 hidden items-center justify-center gap-3 text-xs font-bold text-[var(--dim)] md:flex" aria-label="keyboard: W or up arrow or space to accelerate, A D or left right arrows to steer, S or down arrow to brake">
+        <span className="flex items-center gap-1"><Glyph name="arrowUp" className="h-4 w-4" />W / Space 加速</span>
+        <span className="flex items-center gap-1"><Glyph name="arrowLeft" className="h-4 w-4" /><Glyph name="arrowRight" className="h-4 w-4" />A D 轉向</span>
+        <span>S 煞車</span>
       </div>
 
       {/* profile: color / icon / short name — saved on this device */}
@@ -1365,7 +1373,7 @@ export function App() {
           className={`flex flex-1 items-center justify-center rounded-3xl py-3 font-black active:scale-95 ${kind === "human" ? "bg-white text-black ring-2 ring-cyan-200" : "arcade-ghost"}`}
           onClick={() => { setKind("human"); save("pudding-kind", "human"); }}
         >
-          <Glyph name="human" className="h-9 w-9" />
+          <Glyph name="human" className="h-9 w-9" /><span>人類</span>
         </button>
         <button
           type="button"
@@ -1383,7 +1391,7 @@ export function App() {
           className="arcade-ghost flex flex-1 items-center justify-center rounded-3xl py-3 font-black active:scale-95 disabled:opacity-50"
           onClick={() => void enter(() => api.quickSpectate(profile()))}
         >
-          <Glyph name="eye" className="h-9 w-9" />
+          <Glyph name="eye" className="h-9 w-9" /><span>觀戰</span>
         </button>
       </div>
       <button
@@ -1395,7 +1403,7 @@ export function App() {
       >
         <Glyph name="bolt" className="h-12 w-12" />
         <Glyph name="users" className="h-12 w-12" />
-        <Glyph name="flag" className="h-12 w-12" />
+        <Glyph name="flag" className="h-12 w-12" /><span className="text-2xl">快速加入</span>
       </button>
       <div className="mt-3 flex gap-3">
         <button
@@ -1417,7 +1425,7 @@ export function App() {
             autoCorrect="off"
             onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
             className="min-w-0 flex-1 bg-transparent px-2 text-center text-xl font-black tracking-[0.16em] text-white uppercase outline-none"
-            placeholder="ABC12"
+            placeholder="房間代碼（8字元）"
           />
           <button
             type="button"
