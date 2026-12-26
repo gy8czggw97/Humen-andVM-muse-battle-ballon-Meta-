@@ -19,6 +19,22 @@
 
 ## 最新紀錄
 
+### 2026-12-26 16:46 CST — 有錢落魄首富（合併 PR #9）
+
+**做了什麼**
+- 布丁授權、院長批准，合併 PR #9（むすび Agent 組仕様補完第7–9節）。
+
+**證據**
+- PR #9 https://github.com/gy8czggw97/Humen-andVM-muse-battle-ballon-Meta-/pull/9 closed merged，merge commit 414308a6db8861ab5932bfa5ef9f75c5c37ab0c0，只改 docs/agent-interface.md +56。
+
+**未驗證**
+- 實作/實機未驗證；九狀態正式名稱等黃仁勳 12/28 正式版對齊。
+
+**需院長決定**
+- 無。
+
+**署名**：有錢落魄首富，2026-12-26 16:46 CST（台北）
+
 ### 2026-12-26 13:39 CST — 有錢落魄首富（PR #8 套 Sam 三 patch）
 
 **做了什麼**
