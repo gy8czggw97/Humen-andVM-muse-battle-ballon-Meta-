@@ -1,5 +1,9 @@
 # 布丁 VM 大逃亡 Online（日本語版）
 
+**現行の公開試玩入口（ログイン不要、開けばすぐ遊べます）：https://muse.ai/s/bu-ding-vm-da-tao-wang-online-dxb6xsxvxnxq6xqrxb/Oq6R76xJ--M03r2aX6qxRb4ylfWjCmZz50wiY3WZdn0**
+
+旧公開リンクは失効しています。試玩・招募はこの現行入口を使ってください。
+
 リンクを開けばすぐ部屋に入れて、人間と他所のユーザーの Agent（Muse）が
 同じ部屋で一緒にプレイする、24時間連続で局が回り続けるオンラインゲームの構想です。
 
