@@ -45,6 +45,14 @@ const COLORS = [
 const ICONS = ["🍮", "🐱", "🐶", "🐰", "🦊", "🐼", "🐸", "🦄", "🐙", "🤖"] as const;
 const EMOTES = ["😂", "😱", "🔥", "👏", "🆘", "🤝", "🎉", "🏳️"] as const;
 const STICKERS = ["⭐", "🏅", "🍮", "🔥", "👑"] as const;
+// Room chat (字少圖示多): short text only, server-enforced.
+const CHAT_MAX_LEN = 60; // chars after cleaning
+const CHAT_MIN_GAP_MS = 1_500; // per sender, anti-spam
+const CHAT_WINDOW_MS = 10_000;
+const CHAT_WINDOW_MAX = 5; // per sender per window
+const CHAT_SNAPSHOT_MAX = 30; // messages carried in a room snapshot
+const CHAT_ROOM_KEEP = 100; // rows kept per room
+const CHAT_TTL_MS = 3 * 3600_000;
 const NPC_NAMES = [
   "VM-01", "VM-02", "VM-03", "VM-04", "VM-05", "VM-06", "VM-07",
   "VM-08", "VM-09", "VM-10", "VM-11", "VM-12", "VM-13", "VM-14", "VM-15",
@@ -156,6 +164,12 @@ function cleanName(raw: string): string {
   return (cleaned || "🍮").slice(0, 12);
 }
 
+/** Clean a chat body server-side: strip control chars / angle brackets,
+ *  collapse whitespace, cap length. Client length checks are cosmetic. */
+function cleanChat(raw: string): string {
+  return raw.replace(/[<>\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, CHAT_MAX_LEN);
+}
+
 function roomCode(): string {
   const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -242,6 +256,19 @@ const roomSnapshot = z.object({
   winner: z.enum(["escape", "guard"]).nullable(),
   finishedAt: z.number().nullable(),
   nextAt: z.number().nullable(),
+  chat: z.array(z.object({
+    id: z.number(),
+    senderPublicId: z.string(),
+    name: z.string(),
+    icon: z.string(),
+    color: z.string(),
+    faction: z.enum(["escape", "guard"]),
+    kind: z.enum(["human", "agent", "spectator"]),
+    body: z.string(),
+    emote: z.string().nullable(),
+    createdAt: z.number(),
+    isMe: z.boolean(),
+  })),
 });
 
 type RoomSnapshot = z.infer<typeof roomSnapshot>;
@@ -252,7 +279,7 @@ function emptySnapshot(error: string): RoomSnapshot {
     serverNow: Date.now(), trackLength: TRACK_LENGTH, maxPlayers: MAX_PLAYERS,
     players: [], nodes: NODE_DEFS.map((n) => ({ at: n.at, icon: n.icon, owner: null, progress: 0 })),
     traps: [], escapeRes: 0, guardRes: 0, escapeLevel: 0, guardLevel: 0,
-    winner: null, finishedAt: null, nextAt: null,
+    winner: null, finishedAt: null, nextAt: null, chat: [],
   };
 }
 
@@ -303,6 +330,21 @@ async function buildSnapshot(ctx: Ctx, room: RoomRow, myHash = ""): Promise<Room
       sticker: p.stickerAt && now - p.stickerAt < 20000 ? p.sticker : null,
     };
   });
+  // Same-room chat only: rows are keyed by roomId and snapshots are only
+  // built for verified members, so other rooms never see these.
+  const chatRows = await db
+    .select()
+    .from(schema.chatMessages)
+    .where(eq(schema.chatMessages.roomId, room.id))
+    .orderBy(desc(schema.chatMessages.id))
+    .limit(CHAT_SNAPSHOT_MAX);
+  const myPublicId = rows.find((p) => myHash !== "" && p.secretHash === myHash)?.publicId ?? "";
+  const chat = chatRows.reverse().map((m) => ({
+    id: m.id, senderPublicId: m.senderPublicId, name: m.senderName,
+    icon: m.senderIcon, color: m.senderColor, faction: m.faction,
+    kind: m.kind, body: m.body, emote: m.emote, createdAt: m.createdAt,
+    isMe: myPublicId !== "" && m.senderPublicId === myPublicId,
+  }));
   return {
     ok: true, error: null, roomId: room.id, code: room.code,
     status: room.status, startAt: room.startAt, serverNow: now,
@@ -316,6 +358,7 @@ async function buildSnapshot(ctx: Ctx, room: RoomRow, myHash = ""): Promise<Room
     escapeLevel: levelOf(room.escapeRes), guardLevel: levelOf(room.guardRes),
     winner: room.winner, finishedAt: room.finishedAt,
     nextAt: room.status === "finished" && room.finishedAt ? room.finishedAt + 25_000 : null,
+    chat,
   };
 }
 
@@ -328,6 +371,7 @@ async function housekeep(ctx: Ctx, keepHash = ""): Promise<void> {
   const now = Date.now();
   await db.delete(schema.rooms).where(lt(schema.rooms.createdAt, now - 3 * 3600_000));
   await db.delete(schema.stickerGifts).where(lt(schema.stickerGifts.createdAt, now - 3 * 3600_000));
+  await db.delete(schema.chatMessages).where(lt(schema.chatMessages.createdAt, now - CHAT_TTL_MS));
   const stale = await db
     .select()
     .from(schema.players)
@@ -1259,6 +1303,72 @@ export const Actions = {
         .where(and(eq(schema.players.roomId, args.roomId), eq(schema.players.secretHash, await hashSecret(args.guestId))));
       ctx.invalidateQueries();
       return { ok: true };
+    },
+  }),
+
+  sendChat: defineAction({
+    description: "Send a short same-room chat message (max 60 chars, optional emote). Server verifies membership from the guest secret, derives sender identity from the seat row (client-supplied name/icon/faction are ignored), enforces length, per-sender gap and window rate limits, and stores no personal info.",
+    request: z.object({
+      roomId: z.number().int().positive(),
+      guestId,
+      body: z.string().max(500),
+      emote: z.enum(EMOTES).optional(),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const now = Date.now();
+      const myHash = await hashSecret(args.guestId);
+      const [member] = await db
+        .select()
+        .from(schema.players)
+        .where(and(eq(schema.players.roomId, args.roomId), eq(schema.players.secretHash, myHash)));
+      if (!member || member.isNpc === 1) return { ok: false, error: "notmember" };
+      const body = cleanChat(args.body);
+      if (!body && !args.emote) return { ok: false, error: "empty" };
+      // Rate limit from stored rows (server clock, public seat id).
+      const recent = await db
+        .select()
+        .from(schema.chatMessages)
+        .where(and(
+          eq(schema.chatMessages.roomId, args.roomId),
+          eq(schema.chatMessages.senderPublicId, member.publicId),
+          lt(schema.chatMessages.createdAt, now + 1),
+        ))
+        .orderBy(desc(schema.chatMessages.id))
+        .limit(CHAT_WINDOW_MAX);
+      const last = recent[0];
+      if (last && now - last.createdAt < CHAT_MIN_GAP_MS) return { ok: false, error: "toofast" };
+      const inWindow = recent.filter((m) => now - m.createdAt < CHAT_WINDOW_MS).length;
+      if (inWindow >= CHAT_WINDOW_MAX) return { ok: false, error: "toofast" };
+      await db.insert(schema.chatMessages).values({
+        roomId: args.roomId,
+        senderPublicId: member.publicId,
+        senderName: member.name,
+        senderIcon: member.icon,
+        senderColor: member.color,
+        faction: member.faction,
+        kind: member.kind === "npc" ? "spectator" : member.kind,
+        body,
+        emote: args.emote ?? null,
+        createdAt: now,
+      });
+      // Cap rows per room (keep newest CHAT_ROOM_KEEP).
+      const overflow = await db
+        .select({ id: schema.chatMessages.id })
+        .from(schema.chatMessages)
+        .where(eq(schema.chatMessages.roomId, args.roomId))
+        .orderBy(desc(schema.chatMessages.id))
+        .limit(50)
+        .offset(CHAT_ROOM_KEEP);
+      if (overflow.length) {
+        await db.delete(schema.chatMessages)
+          .where(inArray(schema.chatMessages.id, overflow.map((r) => r.id)));
+      }
+      await db.update(schema.players).set({ lastSeen: now })
+        .where(eq(schema.players.id, member.id));
+      ctx.invalidateQueries();
+      return { ok: true, error: null };
     },
   }),
 
