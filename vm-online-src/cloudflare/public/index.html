@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>布丁 VM 大逃亡 Online</title>
+<style>body{font-family:system-ui;background:#14101f;color:#fff;margin:0;padding:16px}button{font-size:18px;padding:12px 20px;border-radius:12px;border:0;background:#ffb340;cursor:pointer}input{font-size:18px;padding:10px;border-radius:10px;border:0}#track{position:relative;height:220px;background:#241b3a;border-radius:16px;margin:16px 0;overflow:hidden}.p{position:absolute;font-size:26px;transform:translate(-50%,-50%)}.node{position:absolute;top:6px;font-size:20px;transform:translateX(-50%)}</style></head>
+<body><h1>🍮 布丁 VM 大逃亡 Online</h1>
+<p>逃亡佔點奪回記憶體，守門抓人。按住「衝」前進，←→ 換道。</p>
+<input id="name" placeholder="名字" maxlength="12" value="布丁">
+<button id="join">快速加入</button> <button id="create">開私人房</button>
+<input id="code" placeholder="房碼" maxlength="5" style="width:90px"><button id="joinCode">用碼加入</button>
+<p id="info">未加入</p><div id="track"></div>
+<button id="start" disabled>房主開局</button>
+<button id="run" disabled>🏃 按住衝</button>
+<button id="left">←</button><button id="right">→</button>
+<pre id="board"></pre>
+<script>
+let guestId=localStorage.getItem("guestId")||("g-"+Math.random().toString(36).slice(2,14));
+localStorage.setItem("guestId",guestId);
+let room=null,progress=0,lane=0,running=false,last=Date.now();
+const $=id=>document.getElementById(id);
+async function act(action,args={}){const r=await fetch("./actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,args})});const d=await r.json();return d.result;}
+function profile(){return{guestId,name:$("name").value||"布丁",color:"#ffb340",icon:"🍮",kind:"human"};}
+function show(s){if(!s||!s.ok){$("info").textContent="錯誤："+(s&&s.error);return;}room=s;
+ const me=s.players.find(p=>p.isMe);
+ $("info").textContent=`房碼 ${s.code}｜${s.status}｜${s.players.length} 人｜你是 ${me?me.faction:"?"}${me&&me.isHost?"（房主）":""}｜逃亡資源 ${s.escapeRes} 守門資源 ${s.guardRes}${s.winner?"｜勝者 "+s.winner:""}`;
+ $("start").disabled=!(me&&me.isHost&&s.status==="lobby");$("run").disabled=s.status!=="racing";
+ const t=$("track");t.innerHTML="";
+ for(const n of s.nodes){const d=document.createElement("div");d.className="node";d.style.left=(n.at/s.trackLength*100)+"%";d.textContent=n.icon+(n.owner==="escape"?"🟢":n.owner==="guard"?"🔴":"");t.appendChild(d);}
+ s.players.forEach((p,i)=>{const d=document.createElement("div");d.className="p";d.style.left=(p.progress/s.trackLength*100)+"%";d.style.top=(30+(i%8)*24)+"px";d.textContent=p.icon;d.title=p.name;t.appendChild(d);});
+}
+async function join(action,extra={}){show(await act(action,{...profile(),...extra}));progress=0;}
+$("join").onclick=()=>join("quickJoin");
+$("create").onclick=()=>join("createRoom");
+$("joinCode").onclick=()=>join("joinByCode",{code:$("code").value});
+$("start").onclick=async()=>show(await act("startRace",{roomId:room.roomId,guestId}));
+$("run").onpointerdown=()=>running=true;$("run").onpointerup=$("run").onpointerleave=()=>running=false;
+$("left").onclick=()=>lane=Math.max(-1.4,lane-0.3);$("right").onclick=()=>lane=Math.min(1.4,lane+0.3);
+setInterval(async()=>{if(!room)return;const now=Date.now(),dt=(now-last)/1000;last=now;
+ if(room.status==="racing"&&running&&now>room.startAt)progress=Math.min(room.trackLength,progress+150*dt);
+ if(room.status==="racing")show(await act("updatePos",{roomId:room.roomId,guestId,progress,lane,speed:running?150:0,balloon:6.139,madness:50}));
+ else show(await act("getRoom",{roomId:room.roomId,guestId}));
+},400);
+act("leaderboard").then(b=>{$("board").textContent="排行榜（人類）\n"+(b.human.map((r,i)=>`${i+1}. ${r.icon} ${r.name} ${r.bestMs?Math.round(r.bestMs/1000)+"s":"-"} 勝${r.wins}`).join("\n")||"尚無紀錄");});
+</script></body></html>

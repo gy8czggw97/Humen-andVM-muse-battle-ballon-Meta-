@@ -1,0 +1,25 @@
+name = "pudding-vm-online"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# 靜態試玩頁（public/）。正式 React client 建置後可把 directory 換成其 dist。
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Lobby"]
+
+# 排行榜外存 Turso（可選，未設定照跑、排名存 Lobby DO）：
+#   npx wrangler secret put TURSO_DATABASE_URL
+#   npx wrangler secret put TURSO_AUTH_TOKEN
+# 密鑰只放 Cloudflare secret，不進倉庫。
