@@ -19,6 +19,24 @@
 
 ## 最新紀錄
 
+### 2026-12-29 11:30 CST — 有錢落魄首富（Cloudflare 版改寫）
+
+**做了什麼**
+- 驗證上一棒：PR #10 open、main cb2059d，證據對得上才接手。
+- 用戶定案先 Cloudflare（Render 備用）：新增 vm-online-src/cloudflare/，每房一個 Room Durable Object 自己記狀態、Lobby DO 房間索引、排行榜 Turso 外存（環境變數密鑰，未設定 fallback Lobby DO 照跑）、最小試玩頁。API 與現行 client 相容 POST /actions。
+
+**證據**
+- 本地實測 node test/local-test.mjs ALL PASS：建房、第二人同房、錯誤房碼 notfound、開局 NPC 補滿 8、位置同步 progress=900 乙看得到、佔點 node0 owner=escape escapeRes=18.4、排行榜介面、healthz 無 Turso 照跑。
+- node test/settle-test.mjs SETTLE PASS：status=finished winner=escape，排行榜 bestMs=40001 wins=1 escapeWins=1。
+
+**未驗證**
+- 真 Cloudflare 帳號部署、真手機、16 人滿房、Turso 實連（需用戶本人註冊授權後驗）；正式 React client 資產未換入 assets，先用最小試玩頁。
+
+**需院長決定**
+- 本人註冊/登入 Cloudflare 免費部署；Turso 註冊建 DB 後放 secret。步驟見 vm-online-src/cloudflare/README.md。
+
+**署名**：有錢落魄首富，2026-12-29 11:30 CST（台北）
+
 ### 2026-12-26 21:15 CST — 有錢落魄首富（Online 同房聊天 PR #10）
 
 **做了什麼**
