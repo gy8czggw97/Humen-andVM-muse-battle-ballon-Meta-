@@ -8,12 +8,15 @@
 - `Lobby` Durable Object 只記房間索引；無 Turso 時排行榜 fallback 存這裡。
 - 排行榜外存 Turso（libSQL HTTP pipeline）：環境變數 `TURSO_DATABASE_URL`、`TURSO_AUTH_TOKEN`，
   只放 Cloudflare secret，不進倉庫。未設定照跑，接上後排名跨重部署保留。
-- `public/index.html`：最小試玩頁（快速加入／開房／房碼／開局／按住衝／排行榜）。
+- `public/index.html`：試玩頁（人類/Agent/觀戰、快速加入／開房／房碼、陣營選擇、
+  賽道與節點進度、結算排名／再來一場、試玩判定板、fps 計數、WebMCP 六工具）。
   正式 React client 建置產物之後可換 `wrangler.toml` 的 assets directory，API 不用改。
 
 ## 本地實測
 ```
 node test/local-test.mjs
+node test/settle-test.mjs
+node test/round-2026-12-31-test.mjs
 ```
 用 mock Durable Object storage 直接跑 Worker handler：建房、第二人同房、
 開局（NPC 補滿 8）、位置同步、佔點、結算與排行榜。
@@ -26,4 +29,5 @@ node test/local-test.mjs
    `npx wrangler secret put TURSO_DATABASE_URL` 與 `TURSO_AUTH_TOKEN`，再 deploy 一次。
 4. 部署完成把 `*.workers.dev` 連結登記辦公室＋換 README／招募串正式入口，實測首頁與多人同步。
 
-未驗證：真 Cloudflare 帳號部署、真手機、16 人滿房、Turso 實連（需用戶註冊後驗）。
+正式入口：https://pudding-vm-online.madhouse-director.workers.dev/（/healthz 已驗，Turso 未接）。
+未驗證：真手機觸控/fps、16 人滿房、Turso 實連、真 Chrome WebMCP 註冊。

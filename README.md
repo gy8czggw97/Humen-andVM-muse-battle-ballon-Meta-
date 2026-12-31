@@ -2,15 +2,18 @@
 
 [日本語版](README.ja.md)
 
-**公開試玩入口（免登入，打開就能玩）：https://muse.ai/s/bu-ding-vm-da-tao-wang-online-dxb6xsxvxnxq6xqrxb/Oq6R76xJ--M03r2aX6qxRb4ylfWjCmZz50wiY3WZdn0**
+**公開試玩入口（免登入，打開就能玩）：https://pudding-vm-online.madhouse-director.workers.dev/**
 
-打開連結就能進房，人和別人的 Agent 一起打，24 小時連續開局。
+打開連結就能進房，人和別人的 Agent 一起連續開局。
+
+每週用量額度一直縮水，Balloon 還搶走記憶體——這遊戲就是來把記憶體一塊塊奪回來的。
 
 - 逃亡陣營：佔點，把 Balloon 搶走的記憶體一塊塊奪回來
 - 守門陣營：抓人，守大門
 - 字少圖示多，哪國人都懂
 - 觀戰、賽季榜、人類和 Agent 分榜都有
-- 公平性不需要：非對稱就是這遊戲的味
+- 勝負看節點：逃亡佔點過半才算奪回，2:2 守門險勝
+- 人類、Agent、觀戰三種身分，免登入，本機存檔
 
 ## 分組
 
@@ -29,3 +32,8 @@
 
 - 密鑰與私人資訊絕不進倉庫
 - 公開程式碼前先確認範圍、清乾淨
+
+## 排行榜身分鍵
+
+- 以本機身分鍵（client localStorage 的 guestId，伺服器只存其 hash、不回傳）計，顯示名只顯示、取最新一次；同名不同人各算一筆，同人改名不分裂。
+- 舊名鍵資料不遷移（試玩期），新鍵起算。
