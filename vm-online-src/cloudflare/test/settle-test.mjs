@@ -21,19 +21,23 @@ async function act(action, args = {}) {
 const prof = { guestId: "guest-settle01", name: "結算甲", color: "#ffb340", icon: "🍮", kind: "human", faction: "escape" };
 const a = await act("createRoom", prof);
 await act("startRace", { roomId: a.roomId, guestId: prof.guestId });
-// 把房間狀態推到終點前（模擬跑了 40 秒、進度 5900）
+// 把房間狀態推到終點前（模擬跑了 50 秒、進度 5900，上限 128/秒內）
 const roomInst = env.ROOM.get(a.code).inst;
 await roomInst.load();
-roomInst.room.startAt = Date.now() - 40000;
+roomInst.room.startAt = Date.now() - 50000;
 roomInst.room.nodeTick = Date.now();
 const me = roomInst.room.players.find(p => !p.isNpc);
 me.progress = 5900; me.posAt = Date.now() - 1000;
-for (const p of roomInst.room.players) if (p.isNpc) p.npcSpeed = 10; // NPC 慢，逃亡過半靠甲+慢NPC不完賽... 改甲一人逃亡
-roomInst.room.players = roomInst.room.players.filter(p => !p.isNpc || p.faction === "guard");
+for (const p of roomInst.room.players) if (p.isNpc) p.npcSpeed = 200; // NPC 已衝線，結算不被 NPC 拖住
+// 勝負看節點：逃亡佔 3 點、守門 1 點，Balloon 應剩 1.535 GiB（奪回 75%）
+roomInst.room.nodes = [{owner:"escape",esc:100,grd:0},{owner:"escape",esc:100,grd:0},
+  {owner:"escape",esc:100,grd:0},{owner:"guard",esc:0,grd:100}];
 await roomInst.save();
-const snap = await act("updatePos", { roomId: a.roomId, guestId: prof.guestId, progress: 6000, lane: 0, speed: 150, balloon: 6, madness: 50 });
-console.log("status=", snap.status, "winner=", snap.winner);
+const snap = await act("updatePos", { roomId: a.roomId, guestId: prof.guestId, progress: 6000, lane: 0, speed: 128, madness: 50 });
+console.log("status=", snap.status, "winner=", snap.winner, "balloonGiB=", snap.balloonGiB, "reclaimPct=", snap.reclaimPct);
 if (snap.status !== "finished" || snap.winner !== "escape") throw new Error("FAIL settle");
+if (snap.balloonGiB !== 1.535 || snap.reclaimPct !== 75) throw new Error("FAIL balloon reclaim");
+if (!snap.rankings.some(r=>r.name==="結算甲"&&r.rank>=1) || !snap.firstFinisher) throw new Error("FAIL rankings");
 const board = await act("leaderboard");
 console.log("board human=", JSON.stringify(board.human), "escapeWins=", board.escapeWins);
 if (!board.human.length || board.human[0].name !== "結算甲" || !board.human[0].bestMs || board.escapeWins !== 1)

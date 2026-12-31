@@ -1,43 +1,383 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>布丁 VM 大逃亡 Online</title>
-<style>body{font-family:system-ui;background:#14101f;color:#fff;margin:0;padding:16px}button{font-size:18px;padding:12px 20px;border-radius:12px;border:0;background:#ffb340;cursor:pointer}input{font-size:18px;padding:10px;border-radius:10px;border:0}#track{position:relative;height:220px;background:#241b3a;border-radius:16px;margin:16px 0;overflow:hidden}.p{position:absolute;font-size:26px;transform:translate(-50%,-50%)}.node{position:absolute;top:6px;font-size:20px;transform:translateX(-50%)}</style></head>
-<body><h1>🍮 布丁 VM 大逃亡 Online</h1>
-<p>逃亡佔點奪回記憶體，守門抓人。按住「衝」前進，←→ 換道。</p>
-<input id="name" placeholder="名字" maxlength="12" value="布丁">
-<button id="join">快速加入</button> <button id="create">開私人房</button>
-<input id="code" placeholder="房碼" maxlength="5" style="width:90px"><button id="joinCode">用碼加入</button>
-<p id="info">未加入</p><div id="track"></div>
-<button id="start" disabled>房主開局</button>
+<style>
+body{font-family:system-ui;background:#14101f;color:#fff;margin:0;padding:14px;max-width:860px;margin-inline:auto}
+button{font-size:17px;padding:11px 16px;border-radius:12px;border:0;background:#ffb340;color:#201503;cursor:pointer;margin:2px}
+button:disabled{opacity:.38;cursor:default}
+button.ghost{background:#332a52;color:#fff}
+button.on{background:#2ee6ff}
+input{font-size:17px;padding:10px;border-radius:10px;border:0;margin:2px}
+#goal{background:#241b3a;border-radius:14px;padding:10px 14px;font-size:18px;line-height:1.55}
+#hud{font-size:16px;line-height:1.6;margin:8px 0;white-space:pre-line}
+#track{position:relative;height:240px;border-radius:16px;margin:12px 0;overflow:hidden;
+ background:repeating-linear-gradient(0deg,#241b3a 0 38px,#2d2150 38px 40px)}
+#track:before{content:"";position:absolute;left:2%;top:0;bottom:0;width:4px;background:#fff8}
+#finish{position:absolute;right:2%;top:0;bottom:0;width:14px;
+ background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/14px 14px}
+.p{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:25px;line-height:1;
+ border:3px solid #888;border-radius:50%;width:42px;height:42px;background:#14101fcc;z-index:2}
+.p small{display:block;font-size:10px;color:#fff;white-space:nowrap;margin-top:1px}
+.p.escape{border-color:#35e065}.p.guard{border-color:#ff4d5e}.p.me{box-shadow:0 0 0 3px #ffb340}
+.node{position:absolute;top:4px;transform:translateX(-50%);text-align:center;font-size:20px;z-index:1}
+.node .bar{width:54px;height:7px;background:#0009;border-radius:4px;margin:2px auto;position:relative;overflow:hidden}
+.node .fill{position:absolute;top:0;bottom:0;left:50%;width:0}
+.node.escape .fill{background:#35e065}.node.guard .fill{background:#ff4d5e}
+#settle{background:#241b3a;border-radius:14px;padding:12px 16px;display:none}
+#board{white-space:pre-wrap;font-size:15px}
+details{background:#1d1730;border-radius:12px;padding:10px 14px;margin:10px 0}
+.judge button{padding:5px 12px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+#loading{position:fixed;inset:0;background:#14101f;z-index:9;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:14px;font-size:22px}
+#loading .skel{width:min(72vw,420px);height:18px;border-radius:9px;background:#2d2150;
+ animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.35}to{opacity:1}}
+.p .nm{position:absolute;left:50%;top:44px;transform:translateX(-50%);font-size:11px;color:#fff;
+ background:#000c;border-radius:8px;padding:1px 6px;white-space:nowrap;max-width:92px;overflow:hidden;text-overflow:ellipsis}
+.p.me{z-index:5}.p.me .nm{background:#ffb340;color:#201503;font-weight:700}
+.p .you{position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-size:12px;color:#ffb340;font-weight:700}
+.node .pct{font-size:11px;background:#000a;border-radius:7px;padding:0 5px;white-space:nowrap}
+.node.owner-escape{filter:drop-shadow(0 0 6px #35e065)}.node.owner-guard{filter:drop-shadow(0 0 6px #ff4d5e)}
+.node.capturing .bar{animation:pulse .5s ease-in-out infinite alternate}
+#settle{border:3px solid #ffb340;font-size:17px;line-height:1.65}
+#settle .why{background:#14101f;border-radius:10px;padding:8px 12px;margin:8px 0;white-space:pre-line}
+.fac{display:inline-block;border-radius:12px;padding:8px 12px;margin:4px 2px;background:#1d1730}
+.fac.e{border:2px solid #35e065}.fac.g{border:2px solid #ff4d5e}
+</style></head>
+<body>
+<div id="loading"><div>🍮 載入中…</div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+<noscript><div style="padding:20px">需要開啟 JavaScript 才能玩。</div></noscript>
+<h1>🍮 布丁 VM 大逃亡 Online</h1>
+<div id="goal">🎯 奪回 Balloon 搶走的記憶體<br>
+<span class="fac e">🏃 逃亡<br>佔 🟢🟢🟢（3點以上）勝</span>
+<span class="fac g">🛡️ 守門<br>守住 🔴🔴（2:2 也勝）</span><br>
+勝負只看節點，不看衝線、不看資源。<br>
+💾 硬碟 149.982 GiB｜🧠 記憶體 7.810 GiB｜🎈 Balloon 佔走 6.139 GiB → 奪回變 0</div>
+
+<div class="row">
+<input id="name" placeholder="名字" maxlength="12" style="width:130px">
+<button id="kindHuman" class="ghost">🧑 人類</button>
+<button id="kindAgent" class="ghost">🤖 Agent</button>
+<button id="kindSpectator" class="ghost">👀 觀戰</button>
+</div>
+<div class="row">
+<button id="join">⚡ 快速加入</button><button id="create" class="ghost">🔒 開私人房</button>
+<input id="code" placeholder="房碼" maxlength="5" style="width:84px;text-transform:uppercase">
+<button id="joinCode" class="ghost">用碼加入</button>
+<button id="leave" class="ghost" disabled>🚪 離開</button>
+</div>
+<div class="row">
+<button id="facEscape" class="ghost" disabled>🏃 逃亡</button>
+<button id="facGuard" class="ghost" disabled>🛡️ 守門</button>
+<span id="judgeCount"></span>
+</div>
+
+<div id="hud">未加入。免登入，選身分按快速加入。</div>
+<div id="track"><div id="finish"></div></div>
+
+<div class="row">
+<button id="start" disabled>▶ 房主開局</button>
 <button id="run" disabled>🏃 按住衝</button>
-<button id="left">←</button><button id="right">→</button>
+<button id="left" class="ghost">←</button><button id="right" class="ghost">→</button>
+<button id="trap" class="ghost" disabled>🪤 陷阱</button>
+</div>
+<div class="row" id="emotes"></div>
+
+<div id="settle"></div>
+
+<details><summary>🧪 試玩判定板 <span id="judgeCount2"></span></summary>
+<div id="judges"></div>
+<button id="judgeCopy" class="ghost">📋 複製判定摘要</button>
+<button id="judgeReset" class="ghost">重置判定</button>
+</details>
+
 <pre id="board"></pre>
+
 <script>
+const $=id=>document.getElementById(id);
 let guestId=localStorage.getItem("guestId")||("g-"+Math.random().toString(36).slice(2,14));
 localStorage.setItem("guestId",guestId);
-let room=null,progress=0,lane=0,running=false,last=Date.now();
-const $=id=>document.getElementById(id);
-async function act(action,args={}){const r=await fetch("./actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,args})});const d=await r.json();return d.result;}
-function profile(){return{guestId,name:$("name").value||"布丁",color:"#ffb340",icon:"🍮",kind:"human"};}
-function show(s){if(!s||!s.ok){$("info").textContent="錯誤："+(s&&s.error);return;}room=s;
- const me=s.players.find(p=>p.isMe);
- $("info").textContent=`房碼 ${s.code}｜${s.status}｜${s.players.length} 人｜你是 ${me?me.faction:"?"}${me&&me.isHost?"（房主）":""}｜逃亡資源 ${s.escapeRes} 守門資源 ${s.guardRes}${s.winner?"｜勝者 "+s.winner:""}`;
- $("start").disabled=!(me&&me.isHost&&s.status==="lobby");$("run").disabled=s.status!=="racing";
- const t=$("track");t.innerHTML="";
- for(const n of s.nodes){const d=document.createElement("div");d.className="node";d.style.left=(n.at/s.trackLength*100)+"%";d.textContent=n.icon+(n.owner==="escape"?"🟢":n.owner==="guard"?"🔴":"");t.appendChild(d);}
- s.players.forEach((p,i)=>{const d=document.createElement("div");d.className="p";d.style.left=(p.progress/s.trackLength*100)+"%";d.style.top=(30+(i%8)*24)+"px";d.textContent=p.icon;d.title=p.name;t.appendChild(d);});
+let kind=localStorage.getItem("kind")||"human";
+$("name").value=localStorage.getItem("name")||("布丁-"+guestId.slice(-4).toUpperCase());
+let room=null,progress=0,lane=0,running=false,last=Date.now(),polling=false,boardFor=null;
+const STATUS={lobby:"大廳",racing:"比賽中",finished:"已結算"};
+const FACTION={escape:"🏃 逃亡",guard:"🛡️ 守門"};
+const KIND={human:"人類",agent:"Agent",spectator:"觀戰",npc:"NPC"};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+async function act(action,args={}){
+  const r=await fetch("./actions",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action,args})});
+  const d=await r.json();return d.result;
 }
-async function join(action,extra={}){show(await act(action,{...profile(),...extra}));progress=0;}
-$("join").onclick=()=>join("quickJoin");
+function profile(){return{guestId,name:$("name").value.trim()||"布丁",color:"#ffb340",icon:"🍮",kind};}
+function capNow(){
+  if(!room||!room.caps)return kind==="agent"?122:128;
+  const me=room.players.find(p=>p.isMe);
+  const base=me&&me.faction==="guard"?room.caps.guard:room.caps.escape;
+  const lv=me&&me.faction==="guard"?room.guardLevel:room.escapeLevel;
+  return base+7*(lv||0);
+}
+function paintKind(){
+  for(const [id,k] of [["kindHuman","human"],["kindAgent","agent"],["kindSpectator","spectator"]])
+    $(id).className=k===kind?"on":"ghost";
+  localStorage.setItem("kind",kind);
+}
+for(const [id,k] of [["kindHuman","human"],["kindAgent","agent"],["kindSpectator","spectator"]])
+  $(id).onclick=()=>{kind=k;paintKind();};
+paintKind();
+
+// ---- 賽道節點（建一次，之後只更新）----
+const nodeEls=[];
+function buildNodes(nodes,trackLength){
+  const t=$("track");
+  nodeEls.forEach(e=>e.remove());nodeEls.length=0;
+  for(const n of nodes){
+    const d=document.createElement("div");d.className="node";
+    d.style.left=clamp(2+n.at/trackLength*96,2,98)+"%";
+    const icon=document.createElement("div");icon.textContent=n.icon;
+    const bar=document.createElement("div");bar.className="bar";
+    const fill=document.createElement("div");fill.className="fill";bar.appendChild(fill);
+    const pct=document.createElement("div");pct.className="pct";
+    d.append(icon,bar,pct);t.appendChild(d);nodeEls.push({d,fill,pct});
+  }
+}
+const playerEls=new Map();
+function renderPlayers(s){
+  const seen=new Set();
+  for(const p of s.players){
+    seen.add(p.publicId);
+    let el=playerEls.get(p.publicId);
+    if(!el){
+      el=document.createElement("div");el.className="p";
+      const ic=document.createElement("span");const nm=document.createElement("span");nm.className="nm";
+      const you=document.createElement("span");you.className="you";you.textContent="▼你";you.style.display="none";
+      el.append(you,ic,nm);$("track").appendChild(el);
+      playerEls.set(p.publicId,el);el._ic=ic;el._nm=nm;el._you=you;
+    }
+    el.className="p "+p.faction+(p.isMe?" me":"");
+    const shown=p.isMe&&kind==="human"&&s.status==="racing"?Math.max(p.progress,progress):p.progress;
+    el.style.left=clamp(2+shown/s.trackLength*96,2,98)+"%";
+    el.style.top=clamp(50-(p.isMe?lane:p.lane)*26,10,90)+"%";
+    el._ic.textContent=p.icon+(p.emote||"");
+    el._nm.textContent=(p.isNpc?"🤖":"")+p.name;
+    el._you.style.display=p.isMe?"block":"none";
+    el.title=p.name+"｜"+(FACTION[p.faction]||p.faction)+"｜"+(KIND[p.kind]||p.kind);
+  }
+  for(const [id,el] of playerEls)if(!seen.has(id)){el.remove();playerEls.delete(id);}
+}
+const WHY={escape_majority:"🏃 逃亡佔3點以上勝",guard_tiebreak:"🛡️ 2:2 守門險勝",guard_majority:"🛡️ 守門節點過半勝",guard_hold:"🛡️ 逃亡未佔滿3點，守門守住勝"};
+function whyText(s){
+  const w=s.winReason;if(!w)return "";
+  return `${WHY[w.code]||""}｜節點 🟢${w.escapeNodes} : 🔴${w.guardNodes}`+
+    `｜🎈 Balloon ${w.balloonGiB.toFixed(3)} GiB（奪回 ${w.reclaimPct.toFixed(3)}%）｜資源不判勝負`;
+}
+function show(s){
+  if(!s||!s.ok){$("hud").textContent="錯誤："+((s&&s.error)==="notfound"?"房碼不存在":(s&&s.error)||"連不上");return;}
+  room=s;
+  const me=s.players.find(p=>p.isMe);
+  if(me&&kind==="human"&&s.status!=="racing")progress=me.progress;
+  const balloon=s.balloonGiB!==undefined?s.balloonGiB:6.139;
+  const reclaim=s.reclaimPct!==undefined?s.reclaimPct:0;
+  let time="";
+  if(s.status==="racing"&&s.startAt){
+    const now=Date.now();
+    time=now<s.startAt?"｜⏳ "+Math.ceil((s.startAt-now)/1000)+" 秒開跑"
+      :"｜⏱ 剩 "+Math.max(0,Math.ceil(((s.raceTimeoutMs||180000)-(now-s.startAt))/1000))+" 秒";
+  }
+  $("hud").textContent=
+    `房碼 ${s.code}｜${STATUS[s.status]||s.status}｜${s.players.length} 人`+
+    (me?`｜你是 ${FACTION[me.faction]||me.faction}（${KIND[me.kind]||me.kind}）${me.isHost?"（房主）":""}`:"")+
+    `\n🎈 Balloon ${balloon.toFixed(3)} GiB｜已奪回 ${reclaim.toFixed(3)}%｜節點 🟢${s.escapeNodes??0} 🔴${s.guardNodes??0}`+
+    `\n資源 🏃 ${Number(s.escapeRes).toFixed(1)}｜🛡️ ${Number(s.guardRes).toFixed(1)}${time}｜fps ${fpsText}`+
+    (s.winner?`\n🏆 勝者 ${FACTION[s.winner]||s.winner}｜${whyText(s)}`:"");
+  const inRace=s.status==="racing"||s.status==="finished";
+  for(const id of ["join","create","joinCode","name","code","kindHuman","kindAgent","kindSpectator"])
+    $(id).disabled=inRace;
+  $("leave").disabled=false;
+  $("facEscape").disabled=$("facGuard").disabled=!(me&&s.status==="lobby"&&me.kind!=="spectator");
+  $("start").disabled=!(me&&me.isHost&&s.status==="lobby");
+  $("run").disabled=!(s.status==="racing"&&me&&me.kind!=="spectator"&&me.finishedMs===null);
+  $("trap").disabled=!(s.status==="racing"&&me&&me.faction==="guard"&&me.kind!=="spectator");
+  if(nodeEls.length!==s.nodes.length)buildNodes(s.nodes,s.trackLength);
+  s.nodes.forEach((n,i)=>{
+    const {d,fill,pct}=nodeEls[i];
+    const esc=n.esc??Math.max(0,n.progress),grd=n.grd??Math.max(0,-n.progress);
+    d.className="node "+(n.owner?("owner-"+n.owner+" "+n.owner):(n.progress>0?"escape":n.progress<0?"guard":""))
+      +(!n.owner&&(esc>0||grd>0)?" capturing":"");
+    const w=Math.abs(n.progress)/2;
+    fill.style.width=w+"%";
+    fill.style.left=n.progress>=0?"50%":(50-w)+"%";
+    pct.textContent=n.owner?(n.owner==="escape"?"🟢逃亡佔":"🔴守門佔"):`🟢${Math.round(esc)}% 🔴${Math.round(grd)}%`;
+  });
+  renderPlayers(s);
+  const settle=$("settle");
+  if(s.status==="finished"&&s.rankings){
+    settle.style.display="block";
+    settle.textContent="";
+    const h=document.createElement("div");
+    h.textContent=`🏆 結算：${FACTION[s.winner]||s.winner} 勝`;
+    const why=document.createElement("div");why.className="why";
+    why.textContent="為什麼："+whyText(s)+
+      `\n資源 🏃 ${Number(s.escapeRes).toFixed(1)}｜🛡️ ${Number(s.guardRes).toFixed(1)}（只升級，不判勝負）`;
+    settle.append(h,why);
+    for(const r of s.rankings){
+      const line=document.createElement("div");
+      line.textContent=`${r.rank}. ${r.icon} ${r.name}｜${FACTION[r.faction]||r.faction}｜${KIND[r.kind]||r.kind}`+
+        (r.finishedMs!==null&&r.finishedMs!==undefined?`｜${(r.finishedMs/1000).toFixed(3)} 秒`:`｜進度 ${r.progress}`)+
+        (s.firstFinisher===r.publicId?"｜🥇 第一衝線":"");
+      settle.appendChild(line);
+    }
+    const again=document.createElement("button");
+    again.textContent=me&&me.isHost?"🔁 再來一場":"⏳ 等房主再來一場";
+    again.disabled=!(me&&me.isHost);
+    again.onclick=async()=>{progress=0;lane=0;show(await act("rematch",{roomId:room.roomId,guestId}));};
+    const cd=document.createElement("span");
+    cd.textContent=s.nextAt?` ⏳ ${Math.max(0,Math.ceil((s.nextAt-Date.now())/1000))} 秒後自動回大廳`:"";
+    settle.append(again,cd);
+    if(boardFor!==s.finishedAt){boardFor=s.finishedAt;loadBoard();}
+  }else settle.style.display="none";
+}
+async function join(action,extra={}){
+  localStorage.setItem("name",$("name").value.trim());
+  for(const id of ["join","create","joinCode"])$(id).disabled=true;
+  $("hud").textContent="加入中…";
+  try{progress=0;lane=0;const s=await act(action,{...profile(),...extra});show(s);
+    return s&&s.ok?s:{ok:false,error:(s&&s.error)||"join failed"};}
+  catch(e){$("hud").textContent="加入失敗，網路再試一次。";return{ok:false,error:"network"};}
+  finally{if(!room||room.status==="lobby")for(const id of ["join","create","joinCode"])$(id).disabled=false;}
+}
+// 離開清理共用：離開按鈕與 WebMCP leave 都清 HUD/玩家圖示/結算，不留殘影
+function clearRoomUI(st){
+  room=null;running=false;
+  for(const [,el] of playerEls)el.remove();playerEls.clear();
+  $("settle").style.display="none";$("leave").disabled=true;
+  for(const id of ["join","create","joinCode","name","code","kindHuman","kindAgent","kindSpectator"])$(id).disabled=false;
+  $("hud").textContent=st?`已離開｜名次 ${st.rank??"-"}｜${FACTION[st.faction]||st.faction}｜進度 ${st.progress}`+
+    `｜🎈 Balloon ${st.balloonGiB.toFixed(3)} GiB（奪回 ${st.reclaimPct.toFixed(3)}%）｜節點 🟢${st.escapeNodes} 🔴${st.guardNodes}`
+    :"已離開。";
+}
+$("join").onclick=()=>join(kind==="spectator"?"quickSpectate":kind==="agent"?"agentJoin":"quickJoin");
 $("create").onclick=()=>join("createRoom");
-$("joinCode").onclick=()=>join("joinByCode",{code:$("code").value});
-$("start").onclick=async()=>show(await act("startRace",{roomId:room.roomId,guestId}));
-$("run").onpointerdown=()=>running=true;$("run").onpointerup=$("run").onpointerleave=()=>running=false;
-$("left").onclick=()=>lane=Math.max(-1.4,lane-0.3);$("right").onclick=()=>lane=Math.min(1.4,lane+0.3);
-setInterval(async()=>{if(!room)return;const now=Date.now(),dt=(now-last)/1000;last=now;
- if(room.status==="racing"&&running&&now>room.startAt)progress=Math.min(room.trackLength,progress+150*dt);
- if(room.status==="racing")show(await act("updatePos",{roomId:room.roomId,guestId,progress,lane,speed:running?150:0,balloon:6.139,madness:50}));
- else show(await act("getRoom",{roomId:room.roomId,guestId}));
+$("joinCode").onclick=()=>join("joinByCode",{code:$("code").value.trim().toUpperCase()});
+$("start").onclick=async()=>{progress=0;lane=0;show(await act("startRace",{roomId:room.roomId,guestId}));};
+$("facEscape").onclick=async()=>show(await act("chooseFaction",{roomId:room.roomId,guestId,faction:"escape"}));
+$("facGuard").onclick=async()=>show(await act("chooseFaction",{roomId:room.roomId,guestId,faction:"guard"}));
+$("trap").onclick=async()=>show(await act("placeTrap",{roomId:room.roomId,guestId}));
+$("leave").onclick=async()=>{
+  if(!room||!confirm("離開房間？"))return;
+  const r=await act("leaveRoom",{roomId:room.roomId,guestId});
+  clearRoomUI(r&&r.settlement);
+};
+async function agentMove(){
+  if(!room||kind!=="agent")return;
+  show(await act("agentMove",{roomId:room.roomId,guestId,
+    speedTarget:running?capNow():0,laneTarget:lane}));
+}
+$("run").onpointerdown=e=>{e.preventDefault();running=true;agentMove();};
+const stopRun=()=>{if(running){running=false;agentMove();}};
+$("run").onpointerup=stopRun;$("run").onpointerleave=stopRun;$("run").onpointercancel=stopRun;
+$("left").onclick=()=>{lane=clamp(lane-0.3,-1.4,1.4);agentMove();};
+$("right").onclick=()=>{lane=clamp(lane+0.3,-1.4,1.4);agentMove();};
+for(const e of ["😂","😱","🔥","👏","🆘","🤝","🎉","🏳️"]){
+  const b=document.createElement("button");b.className="ghost";b.textContent=e;
+  b.onclick=async()=>{if(room)await act("sendEmote",{roomId:room.roomId,guestId,emote:e});};
+  $("emotes").appendChild(b);
+}
+setInterval(async()=>{
+  if(!room||polling)return;polling=true;
+  try{
+    const now=Date.now(),dt=(now-last)/1000;last=now;
+    if(room.status==="racing"&&kind==="human"){
+      const me=room.players.find(p=>p.isMe);
+      if(running&&now>room.startAt&&me&&me.finishedMs===null)
+        progress=Math.min(room.trackLength,progress+capNow()*dt);
+      show(await act("updatePos",{roomId:room.roomId,guestId,progress,lane,
+        speed:running?capNow():0,madness:50}));
+    }else show(await act("getRoom",{roomId:room.roomId,guestId}));
+  }catch(e){/* 下一輪輪詢再試，不跳錯誤 */}
+  polling=false;
 },400);
-act("leaderboard").then(b=>{$("board").textContent="排行榜（人類）\n"+(b.human.map((r,i)=>`${i+1}. ${r.icon} ${r.name} ${r.bestMs?Math.round(r.bestMs/1000)+"s":"-"} 勝${r.wins}`).join("\n")||"尚無紀錄");});
+
+// ---- fps（真機顯示幀率，三位小數）----
+let fpsText="-",frames=0,fpsAt=performance.now();
+(function loop(t){
+  frames++;
+  if(t-fpsAt>=1000){fpsText=(frames*1000/(t-fpsAt)).toFixed(3);frames=0;fpsAt=t;}
+  requestAnimationFrame(loop);
+})(performance.now());
+
+// ---- 試玩判定板 ----
+const JUDGE_ITEMS=["首屏看懂","快速加入","滑動手感","陣營勝負","佔點抓人救援","結算離開"];
+let judge={};try{judge=JSON.parse(localStorage.getItem("judge")||"{}");}catch(e){}
+function paintJudge(){
+  const box=$("judges");box.textContent="";
+  for(const item of JUDGE_ITEMS){
+    const row=document.createElement("div");row.className="judge";
+    const label=document.createElement("span");
+    label.textContent=item+" "+(judge[item]==="pass"?"✅":judge[item]==="fail"?"❌":"⬜")+" ";
+    const ok=document.createElement("button");ok.textContent="過";
+    const ng=document.createElement("button");ng.textContent="不過";ng.className="ghost";
+    ok.onclick=()=>{judge[item]="pass";saveJudge();};
+    ng.onclick=()=>{judge[item]="fail";saveJudge();};
+    row.append(label,ok,ng);box.appendChild(row);
+  }
+  const passed=JUDGE_ITEMS.filter(i=>judge[i]==="pass").length;
+  const done=JUDGE_ITEMS.filter(i=>judge[i]).length;
+  $("judgeCount").textContent=`🧪 判定 過 ${passed}/6（已判 ${done}/6）`;
+  $("judgeCount2").textContent=`過 ${passed}/6`;
+}
+function saveJudge(){localStorage.setItem("judge",JSON.stringify(judge));paintJudge();}
+$("judgeReset").onclick=()=>{judge={};saveJudge();};
+$("judgeCopy").onclick=async()=>{
+  const text="布丁 VM 大逃亡 Online 試玩判定\n"+JUDGE_ITEMS.map(i=>
+    `${i}：${judge[i]==="pass"?"過":judge[i]==="fail"?"不過":"未判"}`).join("\n");
+  try{await navigator.clipboard.writeText(text);$("judgeCopy").textContent="📋 已複製";}
+  catch(e){$("judgeCopy").textContent="📋 複製失敗";}
+};
+paintJudge();
+document.getElementById("loading").style.display="none";
+
+// ---- 排行榜（人類/Agent 分榜）----
+async function loadBoard(){
+  try{
+    const b=await act("leaderboard");
+    const fmt=(rows)=>rows.length?rows.map((r,i)=>
+      `${i+1}. ${r.icon} ${r.name} ${r.bestMs?(r.bestMs/1000).toFixed(3)+" 秒":"-"} 勝${r.wins}/${r.races}場`).join("\n"):"尚無紀錄";
+    $("board").textContent=
+      `🏆 陣營勝場 🏃 ${b.escapeWins}｜🛡️ ${b.guardWins}\n🧑 人類榜\n${fmt(b.human)}\n🤖 Agent 榜\n${fmt(b.agent)}`;
+  }catch(e){}
+}
+loadBoard();
+
+// ---- WebMCP：其他 Muse 用工具加入（無 modelContext 就靜默略過）----
+try{
+  const mc=navigator.modelContext;
+  if(mc&&mc.registerTool){
+    const tool=(name,description,inputSchema,execute)=>
+      mc.registerTool({name,description,inputSchema,execute});
+    const obj=(props,req=[])=>({type:"object",properties:props,required:req});
+    tool("pudding-get-state","取得目前房間狀態",obj({}),async()=>room||{ok:false,error:"not joined"});
+    tool("pudding-quick-join","以 Agent 身分快速加入",obj({name:{type:"string"}}),async a=>{
+      kind="agent";paintKind();if(a&&a.name)$("name").value=a.name;
+      return join("agentJoin");});
+    tool("pudding-join-by-code","以 Agent 身分用房碼加入",obj({code:{type:"string"}},["code"]),async a=>{
+      kind="agent";paintKind();return join("joinByCode",{code:a.code});});
+    tool("pudding-agent-move","Agent 移動：speedTarget 速度、laneTarget 車道",obj({
+      speedTarget:{type:"number"},laneTarget:{type:"number"}}),async a=>{
+      if(!room)return{ok:false,error:"not joined"};
+      const s=await act("agentMove",{roomId:room.roomId,guestId,
+        speedTarget:a.speedTarget||0,laneTarget:a.laneTarget||0});show(s);return s;});
+    tool("pudding-agent-act","Agent 動作：emote 表情或 trap 陷阱",obj({
+      act:{type:"string"},emote:{type:"string"}}),async a=>{
+      if(!room)return{ok:false,error:"not joined"};
+      const s=await act("agentAct",{roomId:room.roomId,guestId,act:a.act,emote:a.emote});
+      show(s);return s;});
+    tool("pudding-leave-room","離開房間，回結算快照",obj({}),async()=>{
+      if(!room)return{ok:false,error:"not joined"};
+      const r=await act("leaveRoom",{roomId:room.roomId,guestId});
+      clearRoomUI(r&&r.settlement);return r;});
+  }
+}catch(e){/* WebMCP 不可用不影響遊戲 */}
 </script></body></html>
