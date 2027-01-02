@@ -74,6 +74,7 @@ details{background:#1d1730;border-radius:12px;padding:10px 14px;margin:10px 0}
 </div>
 
 <div id="hud">未加入。免登入，選身分按快速加入。</div>
+<div id="livebar" style="font-size:15px;opacity:.92">🎈 Balloon 6.139 GiB｜已奪回 0.000%｜fps -</div>
 <div id="track"><div id="finish"></div></div>
 
 <div class="row">
@@ -146,7 +147,7 @@ function buildNodes(nodes,trackLength){
 const playerEls=new Map();
 function renderPlayers(s){
   const seen=new Set();
-  for(const p of s.players){
+  s.players.forEach((p,idx)=>{
     seen.add(p.publicId);
     let el=playerEls.get(p.publicId);
     if(!el){
@@ -158,13 +159,18 @@ function renderPlayers(s){
     }
     el.className="p "+p.faction+(p.isMe?" me":"");
     const shown=p.isMe&&kind==="human"&&s.status==="racing"?Math.max(p.progress,progress):p.progress;
-    el.style.left=clamp(2+shown/s.trackLength*96,2,98)+"%";
+    const xPct=clamp(2+shown/s.trackLength*96,2,98);
+    el.style.left=xPct+"%";
     el.style.top=clamp(50-(p.isMe?lane:p.lane)*26,10,90)+"%";
     el._ic.textContent=p.icon+(p.emote||"");
     el._nm.textContent=(p.isNpc?"🤖":"")+p.name;
+    // 標籤防切邊：靠左緣往右靠、靠右緣往左靠，不被賽道 overflow 切掉；
+    // 起跑同位置標籤上下錯層（依序號奇偶），不疊成一坨看不清（2027-01-01 試玩）
+    el._nm.style.transform=xPct<12?"translateX(-18%)":xPct>88?"translateX(-82%)":"translateX(-50%)";
+    el._nm.style.top=(idx%2?62:44)+"px";
     el._you.style.display=p.isMe?"block":"none";
     el.title=p.name+"｜"+(FACTION[p.faction]||p.faction)+"｜"+(KIND[p.kind]||p.kind);
-  }
+  });
   for(const [id,el] of playerEls)if(!seen.has(id)){el.remove();playerEls.delete(id);}
 }
 const WHY={escape_majority:"🏃 逃亡佔3點以上勝",guard_tiebreak:"🛡️ 2:2 守門險勝",guard_majority:"🛡️ 守門節點過半勝",guard_hold:"🛡️ 逃亡未佔滿3點，守門守住勝"};
@@ -174,7 +180,7 @@ function whyText(s){
     `｜🎈 Balloon ${w.balloonGiB.toFixed(3)} GiB（奪回 ${w.reclaimPct.toFixed(3)}%）｜資源不判勝負`;
 }
 function show(s){
-  if(!s||!s.ok){$("hud").textContent="錯誤："+((s&&s.error)==="notfound"?"房碼不存在":(s&&s.error)||"連不上");return;}
+  if(!s||!s.ok){$("hud").textContent="錯誤："+({notfound:"房碼不存在",norace:"👀 目前沒有進行中的比賽，先開一場再來觀戰",full:"房間滿了",needid:"身分鍵遺失，重新整理再試"}[s&&s.error]||(s&&s.error)||"連不上");return;}
   room=s;
   const me=s.players.find(p=>p.isMe);
   if(me&&kind==="human"&&s.status!=="racing")progress=me.progress;
@@ -186,6 +192,7 @@ function show(s){
     time=now<s.startAt?"｜⏳ "+Math.ceil((s.startAt-now)/1000)+" 秒開跑"
       :"｜⏱ 剩 "+Math.max(0,Math.ceil(((s.raceTimeoutMs||180000)-(now-s.startAt))/1000))+" 秒";
   }
+  $("livebar").textContent=`🎈 Balloon ${balloon.toFixed(3)} GiB｜已奪回 ${reclaim.toFixed(3)}%｜fps ${fpsText}`;
   $("hud").textContent=
     `房碼 ${s.code}｜${STATUS[s.status]||s.status}｜${s.players.length} 人`+
     (me?`｜你是 ${FACTION[me.faction]||me.faction}（${KIND[me.kind]||me.kind}）${me.isHost?"（房主）":""}`:"")+
@@ -300,11 +307,12 @@ setInterval(async()=>{
   polling=false;
 },400);
 
-// ---- fps（真機顯示幀率，三位小數）----
+// ---- fps（真機顯示幀率，三位小數）；首屏未加入也即時更新 livebar，不等進房 ----
 let fpsText="-",frames=0,fpsAt=performance.now();
 (function loop(t){
   frames++;
-  if(t-fpsAt>=1000){fpsText=(frames*1000/(t-fpsAt)).toFixed(3);frames=0;fpsAt=t;}
+  if(t-fpsAt>=1000){fpsText=(frames*1000/(t-fpsAt)).toFixed(3);frames=0;fpsAt=t;
+    if(!room)$("livebar").textContent=`🎈 Balloon 6.139 GiB｜已奪回 0.000%｜fps ${fpsText}`;}
   requestAnimationFrame(loop);
 })(performance.now());
 

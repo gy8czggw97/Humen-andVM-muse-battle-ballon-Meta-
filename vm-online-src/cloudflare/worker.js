@@ -69,7 +69,7 @@ async function tursoRecord(env,p,finishedMs,won,raceCounted){
   try{
     await turso(env,[{sql:SCORES_DDL},{sql:META_DDL},
       {sql:`INSERT INTO scores(guest_hash,name,color,icon,kind,best_ms,wins,races,last_faction,stickers,updated_at) VALUES(?,?,?,?,?,?,?,?,0,?)
-        ON CONFLICT(guest_hash) DO UPDATE SET name=excluded.name,color=excluded.color,icon=excluded.icon,kind=excluded.kind,
+        ON CONFLICT(guest_hash) DO UPDATE SET name=excluded.name,color=excluded.color,icon=excluded.icon,
         best_ms=CASE WHEN excluded.best_ms IS NOT NULL AND (scores.best_ms IS NULL OR excluded.best_ms<scores.best_ms) THEN excluded.best_ms ELSE scores.best_ms END,
         wins=scores.wins+excluded.wins,races=scores.races+excluded.races,last_faction=excluded.last_faction,updated_at=excluded.updated_at`,
        args:[p.secretHash,p.name,p.color,p.icon,p.kind,finishedMs,won?1:0,raceCounted?1:0,p.faction,Date.now()]}]);
@@ -103,7 +103,8 @@ export class Lobby {
       const now=Date.now();
       for(const [c,r] of Object.entries(rooms)) if(now-r.createdAt>3*3600e3) delete rooms[c];
       await save();
-      const list=Object.values(rooms).filter(r=>!r.isPrivate&&r.humans>0&&r.humans<MAX_PLAYERS&&(a.spectate?true:r.status==="lobby"))
+      // 觀戰只進進行中/結算中的房；大廳房沒比賽可看，進去只會卡死（2027-01-01 試玩）
+      const list=Object.values(rooms).filter(r=>!r.isPrivate&&r.humans>0&&r.humans<MAX_PLAYERS&&(a.spectate?(r.status==="racing"||r.status==="finished"):r.status==="lobby"))
         .sort((x,y)=>(y.status==="racing")-(x.status==="racing")||y.humans-x.humans);
       return Response.json({room:list[0]||null});
     }
@@ -117,7 +118,8 @@ export class Lobby {
         if(!/^[0-9a-f]{64}$/.test(p.secretHash||"")||seen.has(p.secretHash))continue;
         seen.add(p.secretHash);
         const s=scores[p.secretHash]||{name:p.name,color:p.color,icon:p.icon,kind:p.kind,bestMs:null,wins:0,races:0,lastFaction:p.faction,stickers:0};
-        Object.assign(s,{name:p.name,color:p.color,icon:p.icon,kind:p.kind,lastFaction:p.faction});
+        // kind 只認首次入榜，之後不覆寫：同一身分鍵不能在人類/Agent 榜之間跳
+        Object.assign(s,{name:p.name,color:p.color,icon:p.icon,lastFaction:p.faction});
         if(p.finishedMs&&(s.bestMs===null||p.finishedMs<s.bestMs))s.bestMs=p.finishedMs;
         if(a.countRace){s.races++;if(p.faction===a.winner)s.wins++;}
         scores[p.secretHash]=s;
@@ -276,7 +278,8 @@ export class Room {
       const p=await profile(a);
       const existing=this.room.players.find(x=>x.secretHash===p.secretHash);
       if(existing){existing.lastSeen=now;existing.name=p.name;existing.color=p.color;existing.icon=p.icon;
-        if(this.room.status==="lobby"&&["human","agent","spectator"].includes(p.kind)){existing.kind=p.kind;existing.wantKind=null;}
+        // 同 guestId 重進（第二分頁/誤按 Agent）不覆寫 kind：身分在進房時定，
+        // 想換人類/Agent/觀戰先離開再進，免得人類被改成 Agent 污染分榜（2027-01-01 試玩）
       }
       else{
         // 比賽中新加入先觀戰，不空降賽道；再來一場時恢復原本想用的身分
@@ -290,8 +293,15 @@ export class Room {
         this.room.players.push(p);
         if(!this.room.hostPublicId&&p.kind!=="spectator")this.room.hostPublicId=p.publicId;
       }
+      // 房主轉移：房主已離開或大廳閒置逾30秒，新進/重進的選手接房主，
+      // 不然快速加入進到無主房，開局鈕永遠 disabled（2027-01-01 試玩）
+      const meP=existing||p;
+      if(this.room.status==="lobby"&&meP.kind!=="spectator"){
+        const host=this.room.players.find(x=>x.publicId===this.room.hostPublicId);
+        if(!host||(host!==meP&&now-host.lastSeen>30000))this.room.hostPublicId=meP.publicId;
+      }
       await this.save();
-      await this.lobbyCall({op:"register",code:this.room.code,roomId:this.room.roomId,isPrivate:this.room.isPrivate,status:this.room.status,humans:this.room.players.filter(x=>!x.isNpc).length});
+      await this.lobbyCall({op:"register",code:this.room.code,roomId:this.room.roomId,isPrivate:this.room.isPrivate,status:this.room.status,humans:this.room.players.filter(x=>!x.isNpc&&x.kind!=="spectator").length});
       return this.snapshot(p.secretHash);
     };
     if(action==="join")return Response.json(await join(args));
@@ -386,7 +396,11 @@ export class Room {
         this.room.players=this.room.players.filter(p=>p.secretHash!==myHash);
         const humans=this.room.players.filter(p=>!p.isNpc&&p.kind!=="spectator");
         if(humans.length&&!humans.some(p=>p.publicId===this.room.hostPublicId))this.room.hostPublicId=humans[0].publicId;
-        await this.save();return Response.json({ok:true,settlement});}
+        if(!humans.length)this.room.hostPublicId=null;
+        await this.save();
+        // Lobby 索引同步人數，空房不再被快速加入/觀戰挑中
+        await this.lobbyCall({op:"update",code:this.room.code,patch:{humans:humans.length,status:this.room.status}});
+        return Response.json({ok:true,settlement});}
       case "rematch": {
         if(!me||me.publicId!==this.room.hostPublicId)return Response.json(emptySnapshot("nothost"));
         if(this.room.status==="finished"){
@@ -457,8 +471,12 @@ export default {
               const pick=await lobbyCall({op:"pick",spectate:action==="quickSpectate"});
               if(pick.room){code=pick.room.code;roomId=pick.room.roomId;isPrivate=pick.room.isPrivate;}
             }
-            if(!code){code=roomCode();roomId=Math.floor(100000+Math.random()*900000);isPrivate=action==="createRoom";}
-            result=await callRoom(code,{action:"join",args:joinArgs,code,roomId,isPrivate});
+            // 觀戰沒比賽就明說，不新建空房把觀戰者丟進去卡死
+            if(action==="quickSpectate"&&!code){result=emptySnapshot("norace");}
+            else{
+              if(!code){code=roomCode();roomId=Math.floor(100000+Math.random()*900000);isPrivate=action==="createRoom";}
+              result=await callRoom(code,{action:"join",args:joinArgs,code,roomId,isPrivate});
+            }
           }
         }else{
           const found=await lobbyCall({op:"byId",roomId:args.roomId});
