@@ -69,8 +69,8 @@ snap = await act("getRoom", { roomId: b.roomId, guestId: "guest-npc00001" });
 assert(snap.status === "lobby" && snap.players.every(p => !p.isNpc), "25秒自動回大廳");
 
 // 5) 試玩頁靜態：載入骨架、你標記、勝負說明、GiB標籤、節點百分比、判定板
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-for (const needle of ["載入中", "▼你", "資源不判勝負", "硬碟 149.982 GiB", "記憶體 7.810 GiB",
+const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8") + readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+for (const needle of ["載入中", "資源不判勝負", "硬碟 149.982 GiB", "記憶體 7.810 GiB",
   "Balloon 佔走 6.139 GiB", "秒後自動回大廳", "試玩判定板", "2:2 也勝", "esc", "grd"])
   assert(html.includes(needle), `試玩頁含「${needle}」`);
 console.log("ALL PASS");

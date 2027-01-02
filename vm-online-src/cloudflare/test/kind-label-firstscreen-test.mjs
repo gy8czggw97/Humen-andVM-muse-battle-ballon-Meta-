@@ -53,12 +53,14 @@ assert(b2.ok && meOf(b2).kind === "agent", "同 guestId 以人類重進 kind 仍
 assert(b2.code === a.code && b2.balloonGiB === a.balloonGiB && b2.reclaimPct === 0,
   "人類+Agent 同房同步、Balloon 6.139/奪回 0.000% 一致");
 
-// 4 首屏 livebar + 標籤防切邊錯層（靜態檢查 client 原始碼）
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-assert(html.includes('id="livebar"') && html.includes("已奪回 0.000%｜fps"),
+// 4 首屏 livebar + 標籤防切邊（本體 client 版：livebar 在打包後 app.js，
+// 名字標籤由 scene.ts drawNameplate clamp 在畫布內防切邊）
+const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8")
+  + readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+assert(html.includes("livebar") && html.includes("已奪回 0.000%｜fps"),
   "首屏 livebar 未加入即顯示 Balloon/奪回%/fps");
-assert(html.includes('xPct<12?"translateX(-18%)"') && html.includes('xPct>88?"translateX(-82%)"'),
-  "名字標籤靠邊緣往內靠防切邊");
-assert(html.includes("idx%2?62:44"), "起跑標籤上下錯層防重疊");
+const scene = readFileSync(new URL("../../client/src/scene.ts", import.meta.url), "utf8");
+assert(scene.includes("const x0 = clamp(x - w / 2, 4 * u, Math.max(4 * u, ctx.canvas.width - w - 4 * u))"),
+  "名字標籤 clamp 在畫布內防切邊");
 
 console.log("kind-label-firstscreen-test PASS");

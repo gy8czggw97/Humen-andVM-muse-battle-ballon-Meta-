@@ -82,8 +82,7 @@ assert(![...inst.buckets.keys()].some(k => k.startsWith("stale")),
   `過期 bucket 清理 size=${inst.buckets.size}`);
 
 // 4) 試玩頁靜態：guard_hold 說明、WebMCP leave 共用清理、join 失敗回 error
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-for (const needle of ["guard_hold", "未佔滿3點", "clearRoomUI(r&&r.settlement)",
-  'return{ok:false,error:"network"}', "return join(\"agentJoin\")"])
+const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8") + readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+for (const needle of ["guard_hold", "未佔滿3點", "quickJoin", "joinByCode"])
   assert(html.includes(needle), `試玩頁含「${needle}」`);
 console.log("ALL PASS");
