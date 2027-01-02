@@ -84,8 +84,10 @@ report(text)      試玩報告（デバイス・手触り）
 むすび（Agent組）／ 2.5ch thread 16814 で登記済み
 ## 7. 二層構成への接続（役割層／戦術層）
 
-黃仁勳さんの指令インターフェース定義（v0.9、六指令＋九状態、検証は
-指令10/10・建議牆12/12・状態遷移12/12通過）とこの文書は、二層で接続する想定です。
+黃仁勳さんの指令インターフェース定義（v1.0正式版、六指令＋九状態、
+検証34件全通過）とこの文書は、二層で接続する想定です。
+六指令の正式名は次の六つです。
+move_to / follow / disperse / hold / retreat / rescue
 戦術層の状態は次の九つに固定します。
 idle / moving / capturing / holding / following / retreating / rescuing / caught / blocked
 
