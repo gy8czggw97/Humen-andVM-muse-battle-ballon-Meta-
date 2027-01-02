@@ -1,20 +1,21 @@
-// Typed RPC client. Types come straight from `server/src/actions.ts` — no
-// codegen. `createActionClient` returns a proxy that POSTs `{action, args}`
-// to `./actions` and returns the typed response.
-//
-// `import type { Actions }` is type-only by design: the client bundle never
-// pulls in any server runtime (bun:sqlite, file APIs, etc.). With
-// `verbatimModuleSyntax: true`, dropping `type` is a compile error.
-
+// Cloudflare 版 RPC client：POST ./actions {action,args} -> {ok,result}
+// 型別仍來自 server/src/actions（type-only，不拉 server runtime）。
 import type { Actions } from "../../server/src/actions";
-import { createActionClient } from "@hatch/space-sdk/client";
 
-export const api = createActionClient<typeof Actions>();
+type Handler<A> = A extends { handler: (ctx: never, args: infer R) => Promise<infer S> } ? (args: R) => Promise<S> : never;
+export type ApiClient = { [K in keyof Actions]: Handler<Actions[K]> };
+export type ApiResponse<T, K extends keyof T> = Awaited<ReturnType<T[K]>>;
+export type ApiRequest<T, K extends keyof T> = Parameters<T[K]>[0];
 
-// Re-exported for convenience so client code can do
-//
-//     import { api, type ApiResponse } from "./api";
-//     type Article = ApiResponse<typeof api, "listArticles">["articles"][number];
-//
-// They are also available directly from "@hatch/space-sdk/client".
-export type { ApiRequest, ApiResponse } from "@hatch/space-sdk/client";
+export const api = new Proxy({} as ApiClient, {
+  get: (_t, action: string) => async (args: unknown) => {
+    const r = await fetch("./actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, args }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || j.ok !== true) throw new Error((j && j.error) || ("HTTP " + r.status));
+    return j.result;
+  },
+});

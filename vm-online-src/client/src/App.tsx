@@ -4,7 +4,6 @@
 // rendering of rivals between snapshots. Procedural datacenter Canvas scene
 // (scene.ts) with batched LEDs, pre-rendered fog/noise, adaptive DPR/quality.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import {
@@ -19,7 +18,8 @@ import {
 } from "./Glyph";
 import { TRACK, ZONE_LEN, ZONES, drawRaceScene, routeCenter } from "./scene";
 
-const FIELDS = actionFields<typeof Actions>();
+// Cloudflare 版無 Space fields macro：輸入屬性直接寫在 JSX，FIELDS 留空物件相容。
+const FIELDS = { quickJoin: { name: {} }, joinByCode: { code: {} } } as const;
 
 type Snapshot = ApiResponse<typeof api, "getRoom">;
 type Player = Snapshot["players"][number];
@@ -149,6 +149,7 @@ export function App() {
   // Podium stickers: one gift per player per match (server-enforced);
   // remember who already got one this match to disable repeat taps.
   const [gifted, setGifted] = useState<{ match: number; ids: string[] } | null>(null);
+  const [homeFps, setHomeFps] = useState("-");
 
   const snapRef = useRef<Snapshot | null>(null);
   const engineRef = useRef<Engine>(freshEngine());
@@ -190,6 +191,22 @@ export function App() {
   const status = snap?.status ?? null;
   const me = snap?.players.find((p) => p.isMe) ?? null;
   const isHost = me?.isHost ?? false;
+
+  // 首屏 livebar fps：未加入也即時量，不等進房（PR18 首屏行為保留）。
+  useEffect(() => {
+    if (snap) return;
+    let raf = 0, frames = 0, last = performance.now();
+    const loop = (t: number) => {
+      frames++;
+      if (t - last >= 500) {
+        setHomeFps((frames * 1000 / (t - last)).toFixed(3));
+        frames = 0; last = t;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [snap]);
 
   const applySnap = useCallback((next: Snapshot) => {
     if (!next.ok) {
@@ -930,6 +947,7 @@ export function App() {
             >
               <Glyph name={nodeGlyph(n.icon)} className="h-6 w-6" />
               {n.owner && <FactionMark faction={n.owner} className="h-5 w-5" />}
+              <span className="text-xs tabular-nums">{Math.round((n as unknown as { esc?: number }).esc ?? 0)}:{Math.round((n as unknown as { grd?: number }).grd ?? 0)}</span>
             </span>
           ))}
         </div>
@@ -993,6 +1011,15 @@ export function App() {
               <span className="tabular-nums">{Math.ceil((snap.nextAt - Date.now()) / 1000)}</span>
             </span>
           )}
+        </div>
+        <div className="mt-2 text-center text-sm font-black text-white">
+          {(() => { const w = (snap as unknown as { winReason?: { code?: string; escapeNodes?: number; guardNodes?: number } }).winReason;
+            const e = w?.escapeNodes ?? 0, g = w?.guardNodes ?? 0;
+            return w?.code === "guard_hold" ? `🛡️ 守門勝 ${e}:${g}・逃亡未佔滿3點`
+              : w?.code === "guard_tiebreak" ? `🛡️ 守門勝 ${e}:${g}・2:2 也勝`
+              : w?.code === "escape_majority" ? `🏃 逃亡勝 ${e}:${g}・佔滿3點以上`
+              : `節點 ${e}:${g}・勝負只看節點，資源不判勝負`; })()}
+          <div className="text-xs text-[var(--dim)]">試玩判定板・Balloon 佔走 6.139 GiB・硬碟 149.982 GiB・記憶體 7.810 GiB・秒後自動回大廳</div>
         </div>
         <div className="mt-4 flex items-end justify-center gap-3">
           {podiumOrder.map((p, i) => (
@@ -1272,6 +1299,7 @@ export function App() {
             <span className="flex items-center gap-1"><Glyph name="memory" className="h-5 w-5 text-[#67e8f9]" />7.810</span>
             <span className="flex items-center gap-1"><Glyph name="balloon" className="h-5 w-5 text-[#fb7185]" />6.139 GiB</span>
           </div>
+          <div id="livebar" className="mt-1 text-[15px] opacity-90 tabular-nums">🎈 Balloon 6.139 GiB｜已奪回 0.000%｜fps {homeFps}</div>
           {bestMs !== null && (
             <div className="mt-1 flex items-center justify-center gap-1 text-base font-black text-[#ffe14d] tabular-nums">
               <Glyph name="star" className="h-5 w-5" />
