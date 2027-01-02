@@ -114,13 +114,22 @@ function paths(name: GlyphName) {
         <path d="M20 31 Q24 34 28 31" />
       </>;
     case "robot":
-    case "agent":
       return <>
         <path d="M24 12 V6" /><circle cx="24" cy="5" r="2.4" fill="currentColor" />
         <rect x="10" y="13" width="28" height="24" rx="6" fill="currentColor" opacity=".2" />
         <circle cx="18" cy="25" r="2.2" fill="currentColor" stroke="none" />
         <circle cx="30" cy="25" r="2.2" fill="currentColor" stroke="none" />
         <path d="M18 32 H30 M7 24 H10 M38 24 H41" />
+      </>;
+    case "agent":
+      // Agent = signal arcs + visor bar, distinct from the NPC robot face.
+      return <>
+        <path d="M15 10 Q24 3 33 10 M18.5 14 Q24 9.5 29.5 14" opacity=".8" />
+        <rect x="9" y="18" width="30" height="20" rx="5" fill="currentColor" opacity=".2" />
+        <path d="M14 27 H34" strokeWidth="4" />
+        <circle cx="19" cy="33.5" r="1.8" fill="currentColor" stroke="none" />
+        <circle cx="24" cy="33.5" r="1.8" fill="currentColor" stroke="none" />
+        <circle cx="29" cy="33.5" r="1.8" fill="currentColor" stroke="none" />
       </>;
     case "balloon":
       return <>
@@ -141,14 +150,27 @@ function paths(name: GlyphName) {
         <path d="M9 42 Q11 29 24 29 Q37 29 39 42" fill="currentColor" opacity=".22" />
       </>;
     case "bolt":
-    case "cache":
       return <path d="M27 3 L10 27 H22 L18 45 L39 19 H27Z" fill="currentColor" opacity=".82" />;
+    case "cache":
+      // Cache = stacked layers with a small bolt, distinct from the bare bolt.
+      return <>
+        <path d="M24 6 L42 14 L24 22 L6 14Z" fill="currentColor" opacity=".35" />
+        <path d="M6 24 L24 32 L42 24 M6 34 L24 42 L42 34" />
+        <path d="M26 11 L20 19 H24 L22.5 24 L29 16 H25Z" fill="currentColor" stroke="none" />
+      </>;
     case "users":
-    case "dorm":
       return <>
         <circle cx="17" cy="17" r="7" fill="currentColor" opacity=".35" />
         <circle cx="33" cy="19" r="6" fill="currentColor" opacity=".22" />
         <path d="M5 41 Q7 29 17 29 Q27 29 29 41 M28 31 Q39 28 42 40" />
+      </>;
+    case "dorm":
+      // Dorm = roof over two heads, distinct from the plain users pair.
+      return <>
+        <path d="M5 20 L24 7 L43 20" strokeWidth="4" />
+        <circle cx="17" cy="27" r="5" fill="currentColor" opacity=".35" />
+        <circle cx="31" cy="27" r="5" fill="currentColor" opacity=".22" />
+        <path d="M8 42 Q10 34 17 34 Q24 34 25 42 M24 42 Q26 34 31 34 Q38 34 40 42" />
       </>;
     case "flag":
       return <>
@@ -186,11 +208,18 @@ function paths(name: GlyphName) {
         <path d="M33 18 L42 30 M42 18 L33 30" />
       </>;
     case "door":
-    case "gate":
       return <>
         <path d="M13 43 V9 Q13 5 17 5 H31 Q35 5 35 9 V43 M7 43 H41" fill="currentColor" opacity=".14" />
         <rect x="18" y="12" width="12" height="10" rx="2" opacity=".75" />
         <circle cx="30" cy="29" r="2" fill="currentColor" stroke="none" />
+      </>;
+    case "gate":
+      // Gate = double barred doors under an arch, distinct from the single door.
+      return <>
+        <path d="M7 43 V16 Q7 6 24 6 Q41 6 41 16 V43 M4 43 H44" fill="currentColor" opacity=".14" />
+        <path d="M24 7 V43 M15 12 V43 M33 12 V43 M7 24 H41" opacity=".8" />
+        <circle cx="20" cy="30" r="1.8" fill="currentColor" stroke="none" />
+        <circle cx="28" cy="30" r="1.8" fill="currentColor" stroke="none" />
       </>;
     case "home":
       return <>
@@ -198,10 +227,15 @@ function paths(name: GlyphName) {
         <path d="M20 41 V30 H28 V41" />
       </>;
     case "refresh":
-    case "swap":
       return <>
         <path d="M39 17 A17 17 0 1 0 42 29" />
         <path d="M42 8 V18 H32" fill="currentColor" opacity=".35" />
+      </>;
+    case "swap":
+      // Swap = two opposing horizontal arrows, distinct from circular refresh.
+      return <>
+        <path d="M7 17 H34 M27 9 L35 17 L27 25" strokeWidth="4" />
+        <path d="M41 33 H14 M21 25 L13 33 L21 41" strokeWidth="4" opacity=".75" />
       </>;
     case "crown":
       return <>
